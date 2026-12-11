@@ -1,6 +1,6 @@
 import { getBaseUnit, getUnitCost, formatCurrency } from '../utils/calculations';
 
-export default function IngredientList({ ingredients, onDelete }) {
+export default function IngredientList({ ingredients, onDelete, currency, exchangeRate }) {
   if (ingredients.length === 0) {
     return (
       <div className="card empty-state">
@@ -32,9 +32,9 @@ export default function IngredientList({ ingredients, onDelete }) {
                 <td>
                   {ing.purchaseQty} {ing.purchaseUnit}
                 </td>
-                <td>{formatCurrency(ing.purchasePrice)}</td>
+                <td>{formatCurrency(ing.purchasePrice, currency, exchangeRate)}</td>
                 <td className="font-medium">
-                  $ {unitCost.toFixed(4)} / {baseUnit}
+                  {formatCurrency(unitCost, currency, exchangeRate, 4)} / {baseUnit}
                 </td>
                 <td className="text-right">
                   <button

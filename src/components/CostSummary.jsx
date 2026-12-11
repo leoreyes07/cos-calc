@@ -1,6 +1,6 @@
 import { calculateDishCost, formatCurrency } from '../utils/calculations';
 
-export default function CostSummary({ dishes, ingredients, onDelete }) {
+export default function CostSummary({ dishes, ingredients, onDelete, currency, exchangeRate }) {
   if (dishes.length === 0) {
     return (
       <div className="card empty-state">
@@ -32,7 +32,7 @@ export default function CostSummary({ dishes, ingredients, onDelete }) {
                     <span>
                       {item.name} ({item.quantity} {item.unit})
                     </span>
-                    <span>{formatCurrency(item.cost)}</span>
+                    <span>{formatCurrency(item.cost, currency, exchangeRate)}</span>
                   </li>
                 ))}
               </ul>
@@ -40,7 +40,9 @@ export default function CostSummary({ dishes, ingredients, onDelete }) {
 
             <div className="row-between divider-top">
               <span className="font-medium">Total cost</span>
-              <span className="dish-total">{formatCurrency(totalCost)}</span>
+              <span className="dish-total">
+                {formatCurrency(totalCost, currency, exchangeRate)}
+              </span>
             </div>
           </div>
         );

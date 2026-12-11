@@ -6,6 +6,38 @@ export const UNITS = {
   u: { label: 'Unit (u)', base: 'u', factor: 1 },
 };
 
+export const CURRENCIES = {
+  USD: { code: 'USD', symbol: '$', label: 'USD ($)' },
+  NIO: { code: 'NIO', symbol: 'C$', label: 'NIO (C$)' },
+};
+
+export const DEFAULT_EXCHANGE_RATE = 36.62;
+
+export function getSafeExchangeRate(exchangeRate) {
+  const rate = Number(exchangeRate);
+  return Number.isFinite(rate) && rate > 0 ? rate : DEFAULT_EXCHANGE_RATE;
+}
+
+export function getCurrencySymbol(currency = 'USD') {
+  return CURRENCIES[currency]?.symbol || CURRENCIES.USD.symbol;
+}
+
+export function convertFromBase(amount, currency = 'USD', exchangeRate = DEFAULT_EXCHANGE_RATE) {
+  const numericAmount = Number(amount);
+  if (currency === 'NIO') {
+    return numericAmount * getSafeExchangeRate(exchangeRate);
+  }
+  return numericAmount;
+}
+
+export function convertToBase(amount, currency = 'USD', exchangeRate = DEFAULT_EXCHANGE_RATE) {
+  const numericAmount = Number(amount);
+  if (currency === 'NIO') {
+    return numericAmount / getSafeExchangeRate(exchangeRate);
+  }
+  return numericAmount;
+}
+
 export function getBaseUnit(purchaseUnit) {
   return UNITS[purchaseUnit]?.base || 'u';
 }
@@ -46,6 +78,13 @@ export function calculateDishCost(dish, ingredients) {
   return { totalCost, breakdown };
 }
 
-export function formatCurrency(amount) {
-  return `$ ${Number(amount).toFixed(2)}`;
+export function formatCurrency(
+  amount,
+  currency = 'USD',
+  exchangeRate = DEFAULT_EXCHANGE_RATE,
+  decimals = 2
+) {
+  const symbol = getCurrencySymbol(currency);
+  const converted = convertFromBase(amount, currency, exchangeRate);
+  return `${symbol} ${converted.toFixed(decimals)}`;
 }

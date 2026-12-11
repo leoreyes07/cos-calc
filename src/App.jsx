@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import { CURRENCIES, DEFAULT_EXCHANGE_RATE, getCurrencySymbol } from './utils/calculations';
 import Dashboard from './pages/Dashboard';
 import Ingredients from './pages/Ingredients';
 import Dishes from './pages/Dishes';
@@ -33,6 +34,14 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [ingredients, setIngredients] = useLocalStorage('cos_calc_ingredients', INITIAL_INGREDIENTS);
   const [dishes, setDishes] = useLocalStorage('cos_calc_dishes', INITIAL_DISHES);
+  const [currency, setCurrency] = useLocalStorage('cos_calc_currency', 'USD');
+
+  const exchangeRate = DEFAULT_EXCHANGE_RATE;
+  const activeCurrency = CURRENCIES[currency] ? currency : 'USD';
+  const nextCurrency = activeCurrency === 'USD' ? CURRENCIES.NIO : CURRENCIES.USD;
+
+  const toggleCurrency = () =>
+    setCurrency((prev) => (prev === 'USD' ? 'NIO' : 'USD'));
 
   const addIngredient = (ing) => setIngredients((prev) => [ing, ...prev]);
   const deleteIngredient = (id) => setIngredients((prev) => prev.filter((item) => item.id !== id));
@@ -51,27 +60,47 @@ export default function App() {
       <header className="app-header">
         <div className="header-content">
           <h1 className="brand-title">cos-calc</h1>
-          <nav className="nav-tabs">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`nav-btn ${activeTab === tab.id ? 'active' : ''}`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </nav>
+          <div className="header-actions">
+            <button
+              type="button"
+              onClick={toggleCurrency}
+              className="currency-toggle"
+              aria-label={`Switch currency to ${nextCurrency.label}`}
+              title={`Switch to ${nextCurrency.label}`}
+            >
+              {getCurrencySymbol(activeCurrency)}
+            </button>
+            <nav className="nav-tabs">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`nav-btn ${activeTab === tab.id ? 'active' : ''}`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </nav>
+          </div>
         </div>
       </header>
 
       <main className="main-content">
-        {activeTab === 'dashboard' && <Dashboard ingredients={ingredients} dishes={dishes} />}
+        {activeTab === 'dashboard' && (
+          <Dashboard
+            ingredients={ingredients}
+            dishes={dishes}
+            currency={activeCurrency}
+            exchangeRate={exchangeRate}
+          />
+        )}
         {activeTab === 'ingredients' && (
           <Ingredients
             ingredients={ingredients}
             onAdd={addIngredient}
             onDelete={deleteIngredient}
+            currency={activeCurrency}
+            exchangeRate={exchangeRate}
           />
         )}
         {activeTab === 'dishes' && (
@@ -80,6 +109,8 @@ export default function App() {
             dishes={dishes}
             onAdd={addDish}
             onDelete={deleteDish}
+            currency={activeCurrency}
+            exchangeRate={exchangeRate}
           />
         )}
       </main>

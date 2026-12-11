@@ -61,6 +61,31 @@ body {
   gap: 8px;
 }
 
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.currency-toggle {
+  min-width: 40px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-subtle);
+  color: var(--text-main);
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.currency-toggle:hover {
+  background-color: var(--bg-page);
+  border-color: var(--input-border);
+}
+
 .nav-btn {
   padding: 8px 14px;
   border-radius: 8px;

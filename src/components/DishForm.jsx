@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { getBaseUnit, calculateDishCost, formatCurrency } from '../utils/calculations';
 
-export default function DishForm({ ingredients, onAdd }) {
+export default function DishForm({ ingredients, onAdd, currency, exchangeRate }) {
   const [name, setName] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const [quantity, setQuantity] = useState('');
@@ -102,7 +102,9 @@ export default function DishForm({ ingredients, onAdd }) {
                 {item.name} ({item.quantity} {item.unit})
               </span>
               <div className="row-actions">
-                <span className="font-medium">{formatCurrency(item.cost)}</span>
+                <span className="font-medium">
+                  {formatCurrency(item.cost, currency, exchangeRate)}
+                </span>
                 <button
                   type="button"
                   onClick={() => handleRemoveItem(item.ingredientId)}
@@ -115,7 +117,7 @@ export default function DishForm({ ingredients, onAdd }) {
           ))}
           <div className="row-between divider-top font-medium">
             <span>Estimated total cost</span>
-            <span>{formatCurrency(preview.totalCost)}</span>
+            <span>{formatCurrency(preview.totalCost, currency, exchangeRate)}</span>
           </div>
         </div>
       )}

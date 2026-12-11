@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { UNITS } from '../utils/calculations';
+import { UNITS, convertToBase, getCurrencySymbol } from '../utils/calculations';
 
-export default function IngredientForm({ onAdd }) {
+export default function IngredientForm({ onAdd, currency, exchangeRate }) {
   const [name, setName] = useState('');
   const [purchasePrice, setPurchasePrice] = useState('');
   const [purchaseQty, setPurchaseQty] = useState('');
   const [purchaseUnit, setPurchaseUnit] = useState('kg');
+
+  const currencySymbol = getCurrencySymbol(currency);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -14,7 +16,7 @@ export default function IngredientForm({ onAdd }) {
     onAdd({
       id: crypto.randomUUID(),
       name: name.trim(),
-      purchasePrice: Number(purchasePrice),
+      purchasePrice: convertToBase(Number(purchasePrice), currency, exchangeRate),
       purchaseQty: Number(purchaseQty),
       purchaseUnit,
     });
@@ -40,7 +42,7 @@ export default function IngredientForm({ onAdd }) {
           type="number"
           step="0.01"
           min="0"
-          placeholder="Purchase price ($)"
+          placeholder={`Purchase price (${currencySymbol})`}
           value={purchasePrice}
           onChange={(e) => setPurchasePrice(e.target.value)}
           className="input"
