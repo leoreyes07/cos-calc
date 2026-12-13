@@ -14,6 +14,31 @@
   --danger: #dc2626;
   --danger-hover: #b91c1c;
   --radius: 10px;
+  --bg-input: #ffffff;
+  --row-border: #f1f5f9;
+  --disabled: #cbd5e1;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg-page: #0b1120;
+  --bg-card: #111827;
+  --bg-subtle: #1f2937;
+  --text-main: #f1f5f9;
+  --text-muted: #cbd5e1;
+  --text-light: #94a3b8;
+  --border-color: #334155;
+  --input-border: #475569;
+  --primary: #0ea5e9;
+  --primary-hover: #38bdf8;
+  --dark: #334155;
+  --dark-hover: #475569;
+  --danger: #f87171;
+  --danger-hover: #fca5a5;
+  --bg-input: #0f172a;
+  --row-border: #1f2937;
+  --disabled: #334155;
+  color-scheme: dark;
 }
 
 * {
@@ -179,7 +204,7 @@ body {
   border: 1px solid var(--input-border);
   border-radius: 8px;
   font-size: 0.875rem;
-  background-color: #ffffff;
+  background-color: var(--bg-input);
   color: var(--text-main);
 }
 
@@ -212,7 +237,7 @@ body {
 }
 
 .btn-primary:disabled {
-  background-color: #cbd5e1;
+  background-color: var(--disabled);
   cursor: not-allowed;
 }
 
@@ -266,7 +291,7 @@ body {
 }
 
 .table tbody tr {
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--row-border);
 }
 
 .table tbody tr:last-child {

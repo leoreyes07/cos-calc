@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import { useTheme } from './hooks/useTheme';
 import { CURRENCIES, DEFAULT_EXCHANGE_RATE } from './utils/calculations';
 import Dashboard from './pages/Dashboard';
 import Ingredients from './pages/Ingredients';
@@ -34,6 +35,8 @@ const INITIAL_DISHES = [
 
 export default function App() {
   const { language, setLanguage, t } = useTranslation();
+  const { theme, toggleTheme } = useTheme();
+  const themeLabel = t(theme === 'dark' ? 'theme.toLight' : 'theme.toDark');
   const [activeTab, setActiveTab] = useState('dashboard');
   const [ingredients, setIngredients] = useLocalStorage('cos_calc_ingredients', INITIAL_INGREDIENTS);
   const [dishes, setDishes] = useLocalStorage('cos_calc_dishes', INITIAL_DISHES);
@@ -85,6 +88,15 @@ export default function App() {
               title={t('language.switch', { label: nextLanguageLabel })}
             >
               {nextLanguage.toUpperCase()}
+            </button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="currency-toggle"
+              aria-label={themeLabel}
+              title={themeLabel}
+            >
+              {theme === 'dark' ? '☀️' : '🌙'}
             </button>
             <nav className="nav-tabs">
               {tabs.map((tab) => (
