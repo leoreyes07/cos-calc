@@ -1,10 +1,13 @@
 import { getBaseUnit, getUnitCost, formatCurrency } from '../utils/calculations';
+import { useTranslation } from '../i18n/LanguageContext';
 
 export default function IngredientList({ ingredients, onDelete, currency, exchangeRate }) {
+  const { t } = useTranslation();
+
   if (ingredients.length === 0) {
     return (
       <div className="card empty-state">
-        No ingredients registered yet.
+        {t('ingredients.empty')}
       </div>
     );
   }
@@ -14,11 +17,11 @@ export default function IngredientList({ ingredients, onDelete, currency, exchan
       <table className="table">
         <thead>
           <tr>
-            <th>Ingredient</th>
-            <th>Package</th>
-            <th>Purchase price</th>
-            <th>Unit cost</th>
-            <th className="text-right">Action</th>
+            <th>{t('ingredients.colIngredient')}</th>
+            <th>{t('ingredients.colPackage')}</th>
+            <th>{t('ingredients.colPrice')}</th>
+            <th>{t('ingredients.colUnitCost')}</th>
+            <th className="text-right">{t('ingredients.colAction')}</th>
           </tr>
         </thead>
         <tbody>
@@ -41,7 +44,7 @@ export default function IngredientList({ ingredients, onDelete, currency, exchan
                     onClick={() => onDelete(ing.id)}
                     className="btn-danger-link"
                   >
-                    Delete
+                    {t('common.delete')}
                   </button>
                 </td>
               </tr>

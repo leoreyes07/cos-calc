@@ -4,6 +4,8 @@ import { CURRENCIES, DEFAULT_EXCHANGE_RATE, getCurrencySymbol } from './utils/ca
 import Dashboard from './pages/Dashboard';
 import Ingredients from './pages/Ingredients';
 import Dishes from './pages/Dishes';
+import { useTranslation } from './i18n/LanguageContext';
+import { LANGUAGES } from './i18n/translations';
 
 const INITIAL_INGREDIENTS = [
   { id: 'ing-1', name: 'Vanilla Ice Cream', purchasePrice: 24, purchaseQty: 4, purchaseUnit: 'kg' },
@@ -31,6 +33,7 @@ const INITIAL_DISHES = [
 ];
 
 export default function App() {
+  const { language, setLanguage, t } = useTranslation();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [ingredients, setIngredients] = useLocalStorage('cos_calc_ingredients', INITIAL_INGREDIENTS);
   const [dishes, setDishes] = useLocalStorage('cos_calc_dishes', INITIAL_DISHES);
@@ -43,6 +46,10 @@ export default function App() {
   const toggleCurrency = () =>
     setCurrency((prev) => (prev === 'USD' ? 'NIO' : 'USD'));
 
+  const nextLanguage = LANGUAGES.find((l) => l !== language);
+  const toggleLanguage = () => setLanguage(nextLanguage);
+  const nextLanguageLabel = t(`language.name.${nextLanguage}`);
+
   const addIngredient = (ing) => setIngredients((prev) => [ing, ...prev]);
   const deleteIngredient = (id) => setIngredients((prev) => prev.filter((item) => item.id !== id));
 
@@ -50,9 +57,9 @@ export default function App() {
   const deleteDish = (id) => setDishes((prev) => prev.filter((item) => item.id !== id));
 
   const tabs = [
-    { id: 'dashboard', label: 'Summary' },
-    { id: 'ingredients', label: 'Ingredients' },
-    { id: 'dishes', label: 'Dishes' },
+    { id: 'dashboard', label: t('nav.dashboard') },
+    { id: 'ingredients', label: t('nav.ingredients') },
+    { id: 'dishes', label: t('nav.dishes') },
   ];
 
   return (
@@ -65,10 +72,19 @@ export default function App() {
               type="button"
               onClick={toggleCurrency}
               className="currency-toggle"
-              aria-label={`Switch currency to ${nextCurrency.label}`}
-              title={`Switch to ${nextCurrency.label}`}
+              aria-label={t('currency.switch', { label: nextCurrency.label })}
+              title={t('currency.switch', { label: nextCurrency.label })}
             >
               {getCurrencySymbol(activeCurrency)}
+            </button>
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              className="currency-toggle"
+              aria-label={t('language.switch', { label: nextLanguageLabel })}
+              title={t('language.switch', { label: nextLanguageLabel })}
+            >
+              {language.toUpperCase()}
             </button>
             <nav className="nav-tabs">
               {tabs.map((tab) => (

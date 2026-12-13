@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { getBaseUnit, calculateDishCost, formatCurrency } from '../utils/calculations';
+import { useTranslation } from '../i18n/LanguageContext';
 
 export default function DishForm({ ingredients, onAdd, currency, exchangeRate }) {
+  const { t } = useTranslation();
   const [name, setName] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const [quantity, setQuantity] = useState('');
@@ -53,12 +55,12 @@ export default function DishForm({ ingredients, onAdd, currency, exchangeRate })
   return (
     <form onSubmit={handleSubmit} className="card stack-sm">
       <h2 className="section-title" style={{ marginBottom: 0 }}>
-        New dish
+        {t('dishForm.title')}
       </h2>
 
       <input
         type="text"
-        placeholder="Dish name (Ex: Banana Split)"
+        placeholder={t('dishForm.namePlaceholder')}
         value={name}
         onChange={(e) => setName(e.target.value)}
         className="input"
@@ -71,7 +73,7 @@ export default function DishForm({ ingredients, onAdd, currency, exchangeRate })
           onChange={(e) => setSelectedId(e.target.value)}
           className="select"
         >
-          <option value="">Select an ingredient</option>
+          <option value="">{t('dishForm.selectIngredient')}</option>
           {ingredients.map((ing) => (
             <option key={ing.id} value={ing.id}>
               {ing.name} ({getBaseUnit(ing.purchaseUnit)})
@@ -83,14 +85,14 @@ export default function DishForm({ ingredients, onAdd, currency, exchangeRate })
           type="number"
           step="0.01"
           min="0"
-          placeholder={currentUnit ? `Quantity in ${currentUnit}` : 'Quantity'}
+          placeholder={currentUnit ? t('dishForm.qtyIn', { unit: currentUnit }) : t('dishForm.qty')}
           value={quantity}
           onChange={(e) => setQuantity(e.target.value)}
           className="input"
         />
 
         <button type="button" onClick={handleAddItem} className="btn btn-dark">
-          + Add to recipe
+          {t('dishForm.addToRecipe')}
         </button>
       </div>
 
@@ -110,13 +112,13 @@ export default function DishForm({ ingredients, onAdd, currency, exchangeRate })
                   onClick={() => handleRemoveItem(item.ingredientId)}
                   className="btn-danger-link"
                 >
-                  Remove
+                  {t('common.remove')}
                 </button>
               </div>
             </div>
           ))}
           <div className="row-between divider-top font-medium">
-            <span>Estimated total cost</span>
+            <span>{t('dishForm.estimatedTotal')}</span>
             <span>{formatCurrency(preview.totalCost, currency, exchangeRate)}</span>
           </div>
         </div>
@@ -124,7 +126,7 @@ export default function DishForm({ ingredients, onAdd, currency, exchangeRate })
 
       <div>
         <button type="submit" disabled={items.length === 0} className="btn btn-primary">
-          Save dish
+          {t('dishForm.save')}
         </button>
       </div>
     </form>

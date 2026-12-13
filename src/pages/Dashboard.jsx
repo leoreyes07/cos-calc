@@ -1,7 +1,9 @@
 import { calculateDishCost, formatCurrency } from '../utils/calculations';
 import CostSummary from '../components/CostSummary';
+import { useTranslation } from '../i18n/LanguageContext';
 
 export default function Dashboard({ ingredients, dishes, currency, exchangeRate }) {
+  const { t } = useTranslation();
   const avgCost =
     dishes.length > 0
       ? dishes.reduce((acc, d) => acc + calculateDishCost(d, ingredients).totalCost, 0) / dishes.length
@@ -11,15 +13,15 @@ export default function Dashboard({ ingredients, dishes, currency, exchangeRate 
     <div className="stack">
       <div className="grid-3">
         <div className="card">
-          <p className="stat-label">Ingredients</p>
+          <p className="stat-label">{t('dashboard.ingredients')}</p>
           <p className="stat-value">{ingredients.length}</p>
         </div>
         <div className="card">
-          <p className="stat-label">Dishes</p>
+          <p className="stat-label">{t('dashboard.dishes')}</p>
           <p className="stat-value">{dishes.length}</p>
         </div>
         <div className="card">
-          <p className="stat-label">Average cost</p>
+          <p className="stat-label">{t('dashboard.avgCost')}</p>
           <p className="stat-value highlight">
             {formatCurrency(avgCost, currency, exchangeRate)}
           </p>
@@ -27,7 +29,7 @@ export default function Dashboard({ ingredients, dishes, currency, exchangeRate 
       </div>
 
       <div>
-        <h2 className="section-title">Dishes summary</h2>
+        <h2 className="section-title">{t('dashboard.dishesSummary')}</h2>
         <CostSummary
           dishes={dishes}
           ingredients={ingredients}

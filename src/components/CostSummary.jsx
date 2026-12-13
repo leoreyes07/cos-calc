@@ -1,10 +1,13 @@
 import { calculateDishCost, formatCurrency } from '../utils/calculations';
+import { useTranslation } from '../i18n/LanguageContext';
 
 export default function CostSummary({ dishes, ingredients, onDelete, currency, exchangeRate }) {
+  const { t } = useTranslation();
+
   if (dishes.length === 0) {
     return (
       <div className="card empty-state">
-        You have not created any dishes yet.
+        {t('summary.empty')}
       </div>
     );
   }
@@ -21,7 +24,7 @@ export default function CostSummary({ dishes, ingredients, onDelete, currency, e
                 <h3>{dish.name}</h3>
                 {onDelete && (
                   <button onClick={() => onDelete(dish.id)} className="btn-danger-link">
-                    Delete
+                    {t('common.delete')}
                   </button>
                 )}
               </div>
@@ -39,7 +42,7 @@ export default function CostSummary({ dishes, ingredients, onDelete, currency, e
             </div>
 
             <div className="row-between divider-top">
-              <span className="font-medium">Total cost</span>
+              <span className="font-medium">{t('summary.totalCost')}</span>
               <span className="dish-total">
                 {formatCurrency(totalCost, currency, exchangeRate)}
               </span>
