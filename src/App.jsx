@@ -54,6 +54,8 @@ export default function App() {
   const nextLanguageLabel = t(`language.name.${nextLanguage}`);
 
   const addIngredient = (ing) => setIngredients((prev) => [ing, ...prev]);
+  const updateIngredient = (updated) =>
+    setIngredients((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
   const deleteIngredient = (id) => setIngredients((prev) => prev.filter((item) => item.id !== id));
 
   const addDish = (dish) => setDishes((prev) => [dish, ...prev]);
@@ -126,6 +128,7 @@ export default function App() {
           <Ingredients
             ingredients={ingredients}
             onAdd={addIngredient}
+            onUpdate={updateIngredient}
             onDelete={deleteIngredient}
             currency={activeCurrency}
             exchangeRate={exchangeRate}

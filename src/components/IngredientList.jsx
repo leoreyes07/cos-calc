@@ -1,7 +1,7 @@
 import { getBaseUnit, getUnitCost, formatCurrency } from '../utils/calculations';
 import { useTranslation } from '../i18n/LanguageContext';
 
-export default function IngredientList({ ingredients, onDelete, currency, exchangeRate }) {
+export default function IngredientList({ ingredients, onEdit, onDelete, currency, exchangeRate }) {
   const { t } = useTranslation();
 
   if (ingredients.length === 0) {
@@ -40,6 +40,9 @@ export default function IngredientList({ ingredients, onDelete, currency, exchan
                   {formatCurrency(unitCost, currency, exchangeRate, 4)} / {baseUnit}
                 </td>
                 <td className="text-right">
+                  <button onClick={() => onEdit(ing)} className="btn-link">
+                    {t('common.edit')}
+                  </button>
                   <button
                     onClick={() => onDelete(ing.id)}
                     className="btn-danger-link"

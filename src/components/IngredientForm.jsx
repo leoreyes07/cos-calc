@@ -1,13 +1,18 @@
 import { useState } from 'react';
-import { UNITS, convertToBase, getCurrencySymbol } from '../utils/calculations';
+import { UNITS, convertToBase, convertFromBase, getCurrencySymbol } from '../utils/calculations';
 import { useTranslation } from '../i18n/LanguageContext';
 
-export default function IngredientForm({ onAdd, currency, exchangeRate }) {
+export default function IngredientForm({ onSubmit, editing = null, onCancel, currency, exchangeRate }) {
   const { t } = useTranslation();
-  const [name, setName] = useState('');
-  const [purchasePrice, setPurchasePrice] = useState('');
-  const [purchaseQty, setPurchaseQty] = useState('');
-  const [purchaseUnit, setPurchaseUnit] = useState('kg');
+
+  const initialPrice = editing
+    ? String(Number(convertFromBase(editing.purchasePrice, currency, exchangeRate).toFixed(2)))
+    : '';
+
+  const [name, setName] = useState(editing?.name ?? '');
+  const [purchasePrice, setPurchasePrice] = useState(initialPrice);
+  const [purchaseQty, setPurchaseQty] = useState(editing ? String(editing.purchaseQty) : '');
+  const [purchaseUnit, setPurchaseUnit] = useState(editing?.purchaseUnit ?? 'kg');
 
   const currencySymbol = getCurrencySymbol(currency);
 
@@ -15,22 +20,32 @@ export default function IngredientForm({ onAdd, currency, exchangeRate }) {
     e.preventDefault();
     if (!name.trim() || !purchasePrice || !purchaseQty) return;
 
-    onAdd({
-      id: crypto.randomUUID(),
+    // Keep the stored base price untouched if the user did not edit it,
+    // to avoid rounding drift from currency conversion.
+    const priceUnchanged = editing && purchasePrice === initialPrice;
+
+    onSubmit({
+      id: editing ? editing.id : crypto.randomUUID(),
       name: name.trim(),
-      purchasePrice: convertToBase(Number(purchasePrice), currency, exchangeRate),
+      purchasePrice: priceUnchanged
+        ? editing.purchasePrice
+        : convertToBase(Number(purchasePrice), currency, exchangeRate),
       purchaseQty: Number(purchaseQty),
       purchaseUnit,
     });
 
-    setName('');
-    setPurchasePrice('');
-    setPurchaseQty('');
+    if (!editing) {
+      setName('');
+      setPurchasePrice('');
+      setPurchaseQty('');
+    }
   };
 
   return (
     <form onSubmit={handleSubmit} className="card">
-      <h2 className="section-title">{t('ingredientForm.title')}</h2>
+      <h2 className="section-title">
+        {editing ? t('ingredientForm.editTitle') : t('ingredientForm.title')}
+      </h2>
       <div className="form-grid-4">
         <input
           type="text"
@@ -65,16 +80,23 @@ export default function IngredientForm({ onAdd, currency, exchangeRate }) {
           onChange={(e) => setPurchaseUnit(e.target.value)}
           className="select"
         >
-          {Object.entries(UNITS).map(([key, unit]) => (
+          {Object.entries(UNITS).map(([key]) => (
             <option key={key} value={key}>
               {t(`unit.${key}`)}
             </option>
           ))}
         </select>
       </div>
-      <button type="submit" className="btn btn-primary">
-        {t('ingredientForm.save')}
-      </button>
+      <div className="row-actions">
+        <button type="submit" className="btn btn-primary">
+          {editing ? t('ingredientForm.update') : t('ingredientForm.save')}
+        </button>
+        {editing && (
+          <button type="button" onClick={onCancel} className="btn btn-dark">
+            {t('common.cancel')}
+          </button>
+        )}
+      </div>
     </form>
   );
 }

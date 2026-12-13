@@ -265,6 +265,21 @@ body {
   background-color: var(--dark-hover);
 }
 
+.btn-link {
+  background: none;
+  border: none;
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  margin-right: 12px;
+}
+
+.btn-link:hover {
+  color: var(--primary-hover);
+  text-decoration: underline;
+}
+
 .btn-danger-link {
   background: none;
   border: none;
