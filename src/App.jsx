@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocalStorage } from './hooks/useLocalStorage';
-import { CURRENCIES, DEFAULT_EXCHANGE_RATE, getCurrencySymbol } from './utils/calculations';
+import { CURRENCIES, DEFAULT_EXCHANGE_RATE } from './utils/calculations';
 import Dashboard from './pages/Dashboard';
 import Ingredients from './pages/Ingredients';
 import Dishes from './pages/Dishes';
@@ -75,7 +75,7 @@ export default function App() {
               aria-label={t('currency.switch', { label: nextCurrency.label })}
               title={t('currency.switch', { label: nextCurrency.label })}
             >
-              {getCurrencySymbol(activeCurrency)}
+              {nextCurrency.symbol}
             </button>
             <button
               type="button"
@@ -84,7 +84,7 @@ export default function App() {
               aria-label={t('language.switch', { label: nextLanguageLabel })}
               title={t('language.switch', { label: nextLanguageLabel })}
             >
-              {language.toUpperCase()}
+              {nextLanguage.toUpperCase()}
             </button>
             <nav className="nav-tabs">
               {tabs.map((tab) => (
