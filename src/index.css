@@ -17,6 +17,9 @@
   --bg-input: #ffffff;
   --row-border: #f1f5f9;
   --disabled: #cbd5e1;
+  --accent-hover: #00ea80;
+  --accent-hover-bg: rgba(0, 234, 128, 0.08);
+  --accent-hover-glow: rgba(0, 234, 128, 0.22);
   color-scheme: light;
 }
 
@@ -38,6 +41,9 @@
   --bg-input: #0f172a;
   --row-border: #1f2937;
   --disabled: #334155;
+  --accent-hover: #00ea80;
+  --accent-hover-bg: rgba(0, 234, 128, 0.1);
+  --accent-hover-glow: rgba(0, 234, 128, 0.25);
   color-scheme: dark;
 }
 
@@ -171,6 +177,30 @@ body {
   border: 1px solid var(--border-color);
   border-radius: var(--radius);
   padding: 20px;
+}
+
+.dashboard .card:not(.empty-state) {
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+}
+
+.dashboard .card:not(.empty-state):hover {
+  border-color: var(--accent-hover);
+  background-image: linear-gradient(var(--accent-hover-bg), var(--accent-hover-bg));
+  box-shadow: 0 6px 18px -4px var(--accent-hover-glow);
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard .card:not(.empty-state) {
+    transition: none;
+  }
+
+  .dashboard .card:not(.empty-state):hover {
+    transform: none;
+  }
 }
 
 .section-title {

@@ -10,7 +10,7 @@ export default function Dashboard({ ingredients, dishes, currency, exchangeRate 
       : 0;
 
   return (
-    <div className="stack">
+    <div className="stack dashboard">
       <div className="grid-3">
         <div className="card">
           <p className="stat-label">{t('dashboard.ingredients')}</p>
