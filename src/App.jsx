@@ -1,52 +1,85 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useTheme } from './hooks/useTheme';
 import { CURRENCIES, DEFAULT_EXCHANGE_RATE } from './utils/calculations';
+import { supabase } from './lib/supabase';
+import {
+  fetchIngredients,
+  createIngredient,
+  updateIngredientInDb,
+  deleteIngredientFromDb,
+  fetchDishes,
+  createDish,
+  updateDishSalePriceInDb,
+  deleteDishFromDb,
+} from './services/cosCalcService';
+import AuthForm from './components/AuthForm';
 import Dashboard from './pages/Dashboard';
 import Ingredients from './pages/Ingredients';
 import Dishes from './pages/Dishes';
 import { useTranslation } from './i18n/LanguageContext';
 import { LANGUAGES } from './i18n/translations';
 
-const INITIAL_INGREDIENTS = [
-  { id: 'ing-1', name: 'Vanilla Ice Cream', purchasePrice: 24, purchaseQty: 4, purchaseUnit: 'kg' },
-  { id: 'ing-2', name: 'Waffle Cone', purchasePrice: 8, purchaseQty: 50, purchaseUnit: 'u' },
-  { id: 'ing-3', name: 'Banana', purchasePrice: 3, purchaseQty: 12, purchaseUnit: 'u' },
-];
-
-const INITIAL_DISHES = [
-  {
-    id: 'dish-1',
-    name: 'Single Cone (1 scoop)',
-    salePrice: 2.5,
-    items: [
-      { ingredientId: 'ing-1', quantity: 90 },
-      { ingredientId: 'ing-2', quantity: 1 },
-    ],
-  },
-  {
-    id: 'dish-2',
-    name: 'Banana Split (3 scoops)',
-    salePrice: 5.5,
-    items: [
-      { ingredientId: 'ing-1', quantity: 270 },
-      { ingredientId: 'ing-3', quantity: 1 },
-    ],
-  },
-];
-
 export default function App() {
   const { language, setLanguage, t } = useTranslation();
   const { theme, toggleTheme } = useTheme();
   const themeLabel = t(theme === 'dark' ? 'theme.toLight' : 'theme.toDark');
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [ingredients, setIngredients] = useLocalStorage('cos_calc_ingredients', INITIAL_INGREDIENTS);
-  const [dishes, setDishes] = useLocalStorage('cos_calc_dishes', INITIAL_DISHES);
+  const [session, setSession] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [ingredients, setIngredients] = useState([]);
+  const [dishes, setDishes] = useState([]);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [error, setError] = useState('');
   const [currency, setCurrency] = useLocalStorage('cos_calc_currency', 'USD');
 
   const exchangeRate = DEFAULT_EXCHANGE_RATE;
   const activeCurrency = CURRENCIES[currency] ? currency : 'USD';
   const nextCurrency = activeCurrency === 'USD' ? CURRENCIES.NIO : CURRENCIES.USD;
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setAuthLoading(false);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!session?.user?.id) {
+      setIngredients([]);
+      setDishes([]);
+      return;
+    }
+
+    let cancelled = false;
+    setDataLoading(true);
+    setError('');
+
+    Promise.all([fetchIngredients(), fetchDishes()])
+      .then(([loadedIngredients, loadedDishes]) => {
+        if (cancelled) return;
+        setIngredients(loadedIngredients);
+        setDishes(loadedDishes);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setDataLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user?.id]);
 
   const toggleCurrency = () =>
     setCurrency((prev) => (prev === 'USD' ? 'NIO' : 'USD'));
@@ -55,15 +88,81 @@ export default function App() {
   const toggleLanguage = () => setLanguage(nextLanguage);
   const nextLanguageLabel = t(`language.name.${nextLanguage}`);
 
-  const addIngredient = (ing) => setIngredients((prev) => [ing, ...prev]);
-  const updateIngredient = (updated) =>
-    setIngredients((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-  const deleteIngredient = (id) => setIngredients((prev) => prev.filter((item) => item.id !== id));
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+  };
 
-  const addDish = (dish) => setDishes((prev) => [dish, ...prev]);
-  const updateDishSalePrice = (id, salePrice) =>
-    setDishes((prev) => prev.map((dish) => (dish.id === id ? { ...dish, salePrice } : dish)));
-  const deleteDish = (id) => setDishes((prev) => prev.filter((item) => item.id !== id));
+  const addIngredient = async (ing) => {
+    try {
+      setError('');
+      const created = await createIngredient(ing);
+      setIngredients((prev) => [created, ...prev]);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const updateIngredient = async (updated) => {
+    try {
+      setError('');
+      const saved = await updateIngredientInDb(updated);
+      setIngredients((prev) => prev.map((item) => (item.id === saved.id ? saved : item)));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const deleteIngredient = async (id) => {
+    try {
+      setError('');
+      await deleteIngredientFromDb(id);
+      setIngredients((prev) => prev.filter((item) => item.id !== id));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const addDish = async (dish) => {
+    try {
+      setError('');
+      const created = await createDish(dish);
+      setDishes((prev) => [created, ...prev]);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const updateDishSalePrice = async (id, salePrice) => {
+    try {
+      setError('');
+      const saved = await updateDishSalePriceInDb(id, salePrice);
+      setDishes((prev) => prev.map((dish) => (dish.id === saved.id ? saved : dish)));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const deleteDish = async (id) => {
+    try {
+      setError('');
+      await deleteDishFromDb(id);
+      setDishes((prev) => prev.filter((item) => item.id !== id));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  if (authLoading) {
+    return (
+      <div className="main-content">
+        <div className="card empty-state">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!session) {
+    return <AuthForm />;
+  }
 
   const tabs = [
     { id: 'dashboard', label: t('nav.dashboard') },
@@ -104,6 +203,14 @@ export default function App() {
             >
               {theme === 'dark' ? '☀️' : '🌙'}
             </button>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="currency-toggle"
+              title={session.user.email}
+            >
+              Sign out
+            </button>
             <nav className="nav-tabs">
               {tabs.map((tab) => (
                 <button
@@ -120,35 +227,47 @@ export default function App() {
       </header>
 
       <main className="main-content">
-        {activeTab === 'dashboard' && (
-          <Dashboard
-            ingredients={ingredients}
-            dishes={dishes}
-            onUpdateSalePrice={updateDishSalePrice}
-            currency={activeCurrency}
-            exchangeRate={exchangeRate}
-          />
+        {error && (
+          <div className="card profit-negative" style={{ marginBottom: 16 }}>
+            {error}
+          </div>
         )}
-        {activeTab === 'ingredients' && (
-          <Ingredients
-            ingredients={ingredients}
-            onAdd={addIngredient}
-            onUpdate={updateIngredient}
-            onDelete={deleteIngredient}
-            currency={activeCurrency}
-            exchangeRate={exchangeRate}
-          />
-        )}
-        {activeTab === 'dishes' && (
-          <Dishes
-            ingredients={ingredients}
-            dishes={dishes}
-            onAdd={addDish}
-            onUpdateSalePrice={updateDishSalePrice}
-            onDelete={deleteDish}
-            currency={activeCurrency}
-            exchangeRate={exchangeRate}
-          />
+
+        {dataLoading ? (
+          <div className="card empty-state">Loading data...</div>
+        ) : (
+          <>
+            {activeTab === 'dashboard' && (
+              <Dashboard
+                ingredients={ingredients}
+                dishes={dishes}
+                onUpdateSalePrice={updateDishSalePrice}
+                currency={activeCurrency}
+                exchangeRate={exchangeRate}
+              />
+            )}
+            {activeTab === 'ingredients' && (
+              <Ingredients
+                ingredients={ingredients}
+                onAdd={addIngredient}
+                onUpdate={updateIngredient}
+                onDelete={deleteIngredient}
+                currency={activeCurrency}
+                exchangeRate={exchangeRate}
+              />
+            )}
+            {activeTab === 'dishes' && (
+              <Dishes
+                ingredients={ingredients}
+                dishes={dishes}
+                onAdd={addDish}
+                onUpdateSalePrice={updateDishSalePrice}
+                onDelete={deleteDish}
+                currency={activeCurrency}
+                exchangeRate={exchangeRate}
+              />
+            )}
+          </>
         )}
       </main>
     </div>
