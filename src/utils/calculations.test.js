@@ -10,6 +10,7 @@ import {
   getBaseUnit,
   getUnitCost,
   calculateDishCost,
+  calculateDishProfit,
   formatCurrency,
 } from './calculations.js';
 
@@ -74,5 +75,39 @@ describe('calculations: USD and NIO currency conversion', () => {
   it('falls back to DEFAULT_EXCHANGE_RATE when formatting NIO with an invalid rate', () => {
     const expected = `C$ ${(10 * DEFAULT_EXCHANGE_RATE).toFixed(2)}`;
     assert.equal(formatCurrency(10, 'NIO', 0), expected);
+  });
+
+  it('formats negative amounts cleanly with leading minus sign', () => {
+    assert.equal(formatCurrency(-0.5, 'USD', 36.62), '-$ 0.50');
+    assert.equal(formatCurrency(-0.5, 'NIO', 36.62), '-C$ 18.31');
+  });
+});
+
+describe('calculations: dish selling price, profit, and margin', () => {
+  it('computes positive profit and gross margin percentage', () => {
+    const result = calculateDishProfit(0.7, 2.5);
+    assert.equal(result.hasSalePrice, true);
+    assert.equal(result.salePrice, 2.5);
+    assert.ok(Math.abs(result.profit - 1.8) < 1e-9);
+    assert.ok(Math.abs(result.margin - 72) < 1e-9);
+  });
+
+  it('computes negative profit and margin when selling below cost', () => {
+    const result = calculateDishProfit(2, 1.5);
+    assert.equal(result.hasSalePrice, true);
+    assert.equal(result.salePrice, 1.5);
+    assert.ok(Math.abs(result.profit - -0.5) < 1e-9);
+    assert.ok(Math.abs(result.margin - (-100 / 3)) < 1e-9);
+  });
+
+  it('returns empty pricing state when salePrice is missing, zero, or invalid', () => {
+    for (const invalid of [null, undefined, '', 0, -3, NaN]) {
+      assert.deepEqual(calculateDishProfit(1.5, invalid), {
+        hasSalePrice: false,
+        salePrice: null,
+        profit: null,
+        margin: null,
+      });
+    }
   });
 });

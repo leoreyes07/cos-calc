@@ -78,6 +78,30 @@ export function calculateDishCost(dish, ingredients) {
   return { totalCost, breakdown };
 }
 
+export function calculateDishProfit(totalCost, salePrice) {
+  const numericSalePrice = Number(salePrice);
+  if (
+    salePrice === null ||
+    salePrice === undefined ||
+    salePrice === '' ||
+    !Number.isFinite(numericSalePrice) ||
+    numericSalePrice <= 0
+  ) {
+    return { hasSalePrice: false, salePrice: null, profit: null, margin: null };
+  }
+
+  const numericCost = Number(totalCost) || 0;
+  const profit = numericSalePrice - numericCost;
+  const margin = (profit / numericSalePrice) * 100;
+
+  return {
+    hasSalePrice: true,
+    salePrice: numericSalePrice,
+    profit,
+    margin,
+  };
+}
+
 export function formatCurrency(
   amount,
   currency = 'USD',
@@ -86,5 +110,7 @@ export function formatCurrency(
 ) {
   const symbol = getCurrencySymbol(currency);
   const converted = convertFromBase(amount, currency, exchangeRate);
-  return `${symbol} ${converted.toFixed(decimals)}`;
+  const rounded = Number(converted.toFixed(decimals));
+  const sign = rounded < 0 ? '-' : '';
+  return `${sign}${symbol} ${Math.abs(rounded).toFixed(decimals)}`;
 }

@@ -18,6 +18,7 @@ const INITIAL_DISHES = [
   {
     id: 'dish-1',
     name: 'Single Cone (1 scoop)',
+    salePrice: 2.5,
     items: [
       { ingredientId: 'ing-1', quantity: 90 },
       { ingredientId: 'ing-2', quantity: 1 },
@@ -26,6 +27,7 @@ const INITIAL_DISHES = [
   {
     id: 'dish-2',
     name: 'Banana Split (3 scoops)',
+    salePrice: 5.5,
     items: [
       { ingredientId: 'ing-1', quantity: 270 },
       { ingredientId: 'ing-3', quantity: 1 },
@@ -59,6 +61,8 @@ export default function App() {
   const deleteIngredient = (id) => setIngredients((prev) => prev.filter((item) => item.id !== id));
 
   const addDish = (dish) => setDishes((prev) => [dish, ...prev]);
+  const updateDishSalePrice = (id, salePrice) =>
+    setDishes((prev) => prev.map((dish) => (dish.id === id ? { ...dish, salePrice } : dish)));
   const deleteDish = (id) => setDishes((prev) => prev.filter((item) => item.id !== id));
 
   const tabs = [
@@ -120,6 +124,7 @@ export default function App() {
           <Dashboard
             ingredients={ingredients}
             dishes={dishes}
+            onUpdateSalePrice={updateDishSalePrice}
             currency={activeCurrency}
             exchangeRate={exchangeRate}
           />
@@ -139,6 +144,7 @@ export default function App() {
             ingredients={ingredients}
             dishes={dishes}
             onAdd={addDish}
+            onUpdateSalePrice={updateDishSalePrice}
             onDelete={deleteDish}
             currency={activeCurrency}
             exchangeRate={exchangeRate}

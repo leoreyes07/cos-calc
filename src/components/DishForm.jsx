@@ -1,14 +1,23 @@
 import { useState } from 'react';
-import { getBaseUnit, calculateDishCost, formatCurrency } from '../utils/calculations';
+import {
+  getBaseUnit,
+  calculateDishCost,
+  calculateDishProfit,
+  convertToBase,
+  getCurrencySymbol,
+  formatCurrency,
+} from '../utils/calculations';
 import { useTranslation } from '../i18n/LanguageContext';
 
 export default function DishForm({ ingredients, onAdd, currency, exchangeRate }) {
   const { t } = useTranslation();
   const [name, setName] = useState('');
+  const [salePrice, setSalePrice] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const [quantity, setQuantity] = useState('');
   const [items, setItems] = useState([]);
 
+  const currencySymbol = getCurrencySymbol(currency);
   const selectedIngredient = ingredients.find((ing) => ing.id === selectedId);
   const currentUnit = selectedIngredient ? getBaseUnit(selectedIngredient.purchaseUnit) : '';
 
@@ -34,6 +43,11 @@ export default function DishForm({ ingredients, onAdd, currency, exchangeRate })
     setItems((prev) => prev.filter((item) => item.ingredientId !== ingredientId));
   };
 
+  const salePriceBase =
+    salePrice !== '' && Number(salePrice) > 0
+      ? convertToBase(Number(salePrice), currency, exchangeRate)
+      : null;
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!name.trim() || items.length === 0) return;
@@ -41,16 +55,19 @@ export default function DishForm({ ingredients, onAdd, currency, exchangeRate })
     onAdd({
       id: crypto.randomUUID(),
       name: name.trim(),
+      salePrice: salePriceBase,
       items,
     });
 
     setName('');
+    setSalePrice('');
     setItems([]);
     setSelectedId('');
     setQuantity('');
   };
 
   const preview = calculateDishCost({ items }, ingredients);
+  const previewPricing = calculateDishProfit(preview.totalCost, salePriceBase);
 
   return (
     <form onSubmit={handleSubmit} className="card stack-sm">
@@ -58,14 +75,26 @@ export default function DishForm({ ingredients, onAdd, currency, exchangeRate })
         {t('dishForm.title')}
       </h2>
 
-      <input
-        type="text"
-        placeholder={t('dishForm.namePlaceholder')}
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        className="input"
-        required
-      />
+      <div className="form-grid-2">
+        <input
+          type="text"
+          placeholder={t('dishForm.namePlaceholder')}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="input"
+          required
+        />
+
+        <input
+          type="number"
+          step="0.01"
+          min="0"
+          placeholder={t('dishForm.salePricePlaceholder', { symbol: currencySymbol })}
+          value={salePrice}
+          onChange={(e) => setSalePrice(e.target.value)}
+          className="input"
+        />
+      </div>
 
       <div className="form-grid-3">
         <select
@@ -121,6 +150,27 @@ export default function DishForm({ ingredients, onAdd, currency, exchangeRate })
             <span>{t('dishForm.estimatedTotal')}</span>
             <span>{formatCurrency(preview.totalCost, currency, exchangeRate)}</span>
           </div>
+          {previewPricing.hasSalePrice && (
+            <>
+              <div className="row-between">
+                <span>{t('dishForm.salePrice')}</span>
+                <span className="font-medium">
+                  {formatCurrency(previewPricing.salePrice, currency, exchangeRate)}
+                </span>
+              </div>
+              <div className="row-between">
+                <span>{t('summary.profit')}</span>
+                <span
+                  className={`font-medium ${
+                    previewPricing.profit >= 0 ? 'profit-positive' : 'profit-negative'
+                  }`}
+                >
+                  {formatCurrency(previewPricing.profit, currency, exchangeRate)} (
+                  {previewPricing.margin.toFixed(1)}%)
+                </span>
+              </div>
+            </>
+          )}
         </div>
       )}
 

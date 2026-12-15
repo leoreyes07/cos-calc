@@ -1,7 +1,133 @@
-import { calculateDishCost, formatCurrency } from '../utils/calculations';
+import { useState } from 'react';
+import {
+  calculateDishCost,
+  calculateDishProfit,
+  convertFromBase,
+  convertToBase,
+  getCurrencySymbol,
+  formatCurrency,
+} from '../utils/calculations';
 import { useTranslation } from '../i18n/LanguageContext';
 
-export default function CostSummary({ dishes, ingredients, onDelete, currency, exchangeRate }) {
+function SalePriceSection({ dish, totalCost, onUpdateSalePrice, currency, exchangeRate }) {
+  const { t } = useTranslation();
+  const [isEditing, setIsEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+
+  const pricing = calculateDishProfit(totalCost, dish.salePrice);
+  const currencySymbol = getCurrencySymbol(currency);
+  const initialDraft = pricing.hasSalePrice
+    ? convertFromBase(pricing.salePrice, currency, exchangeRate).toFixed(2)
+    : '';
+
+  const startEditing = () => {
+    setDraft(initialDraft);
+    setIsEditing(true);
+  };
+
+  const handleSave = (e) => {
+    e.preventDefault();
+    const trimmed = draft.trim();
+    if (pricing.hasSalePrice && trimmed === initialDraft) {
+      setIsEditing(false);
+      return;
+    }
+    const numeric = Number(trimmed);
+    const nextBasePrice =
+      trimmed !== '' && Number.isFinite(numeric) && numeric > 0
+        ? convertToBase(numeric, currency, exchangeRate)
+        : null;
+    onUpdateSalePrice(dish.id, nextBasePrice);
+    setIsEditing(false);
+  };
+
+  return (
+    <div className="sale-section">
+      {isEditing ? (
+        <form onSubmit={handleSave} className="sale-edit-form">
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            placeholder={t('dishForm.salePricePlaceholder', { symbol: currencySymbol })}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            className="input sale-price-input"
+            autoFocus
+          />
+          <div className="row-actions">
+            <button type="submit" className="btn-link sale-action-btn">
+              {t('common.save')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsEditing(false)}
+              className="btn-danger-link"
+            >
+              {t('common.cancel')}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="row-between">
+          <span className="font-medium">{t('summary.salePrice')}</span>
+          <div className="row-actions">
+            {pricing.hasSalePrice ? (
+              <span className="sale-value">
+                {formatCurrency(pricing.salePrice, currency, exchangeRate)}
+              </span>
+            ) : (
+              <span className="sale-unset">{t('summary.salePriceUnset')}</span>
+            )}
+            {onUpdateSalePrice && (
+              <button
+                type="button"
+                onClick={startEditing}
+                className="btn-link sale-action-btn"
+              >
+                {pricing.hasSalePrice ? t('common.edit') : t('summary.setPrice')}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {pricing.hasSalePrice && (
+        <>
+          <div className="row-between">
+            <span className="sale-meta-label">{t('summary.profit')}</span>
+            <span
+              className={`font-medium ${
+                pricing.profit >= 0 ? 'profit-positive' : 'profit-negative'
+              }`}
+            >
+              {formatCurrency(pricing.profit, currency, exchangeRate)}
+            </span>
+          </div>
+          <div className="row-between">
+            <span className="sale-meta-label">{t('summary.margin')}</span>
+            <span
+              className={`font-medium ${
+                pricing.margin >= 0 ? 'profit-positive' : 'profit-negative'
+              }`}
+            >
+              {pricing.margin.toFixed(1)}%
+            </span>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function CostSummary({
+  dishes,
+  ingredients,
+  onUpdateSalePrice,
+  onDelete,
+  currency,
+  exchangeRate,
+}) {
   const { t } = useTranslation();
 
   if (dishes.length === 0) {
@@ -41,11 +167,22 @@ export default function CostSummary({ dishes, ingredients, onDelete, currency, e
               </ul>
             </div>
 
-            <div className="row-between divider-top">
-              <span className="font-medium">{t('summary.totalCost')}</span>
-              <span className="dish-total">
-                {formatCurrency(totalCost, currency, exchangeRate)}
-              </span>
+            <div className="divider-top">
+              <div className="row-between">
+                <span className="font-medium">{t('summary.totalCost')}</span>
+                <span className="dish-total">
+                  {formatCurrency(totalCost, currency, exchangeRate)}
+                </span>
+              </div>
+
+              <SalePriceSection
+                key={`${dish.id}-${currency}`}
+                dish={dish}
+                totalCost={totalCost}
+                onUpdateSalePrice={onUpdateSalePrice}
+                currency={currency}
+                exchangeRate={exchangeRate}
+              />
             </div>
           </div>
         );

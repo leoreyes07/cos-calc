@@ -1,7 +1,15 @@
 import DishForm from '../components/DishForm';
 import CostSummary from '../components/CostSummary';
 
-export default function Dishes({ ingredients, dishes, onAdd, onDelete, currency, exchangeRate }) {
+export default function Dishes({
+  ingredients,
+  dishes,
+  onAdd,
+  onUpdateSalePrice,
+  onDelete,
+  currency,
+  exchangeRate,
+}) {
   return (
     <div className="stack">
       <DishForm
@@ -13,6 +21,7 @@ export default function Dishes({ ingredients, dishes, onAdd, onDelete, currency,
       <CostSummary
         dishes={dishes}
         ingredients={ingredients}
+        onUpdateSalePrice={onUpdateSalePrice}
         onDelete={onDelete}
         currency={currency}
         exchangeRate={exchangeRate}

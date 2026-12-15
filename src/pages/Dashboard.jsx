@@ -2,7 +2,13 @@ import { calculateDishCost, formatCurrency } from '../utils/calculations';
 import CostSummary from '../components/CostSummary';
 import { useTranslation } from '../i18n/LanguageContext';
 
-export default function Dashboard({ ingredients, dishes, currency, exchangeRate }) {
+export default function Dashboard({
+  ingredients,
+  dishes,
+  onUpdateSalePrice,
+  currency,
+  exchangeRate,
+}) {
   const { t } = useTranslation();
   const avgCost =
     dishes.length > 0
@@ -33,6 +39,7 @@ export default function Dashboard({ ingredients, dishes, currency, exchangeRate 
         <CostSummary
           dishes={dishes}
           ingredients={ingredients}
+          onUpdateSalePrice={onUpdateSalePrice}
           currency={currency}
           exchangeRate={exchangeRate}
         />
