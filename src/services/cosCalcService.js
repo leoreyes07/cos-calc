@@ -16,6 +16,7 @@ function mapDishFromDb(row) {
         name: row.name,
         salePrice: row.sale_price !== null ? Number(row.sale_price) : null,
         items: (row.dish_items || []).map((item) => ({
+            rowId: item.id,
             ingredientId: item.ingredient_id,
             quantity: Number(item.quantity),
         })),
@@ -73,7 +74,7 @@ export async function deleteIngredientFromDb(id) {
 export async function fetchDishes() {
     const { data, error } = await supabase
         .from('dishes')
-        .select('id, name, sale_price, created_at, dish_items(ingredient_id, quantity)')
+        .select('id, name, sale_price, created_at, dish_items(id, ingredient_id, quantity)')
         .order('created_at', { ascending: false });
 
     if (error) throw error;
@@ -98,13 +99,90 @@ export async function createDish(dish) {
         quantity: item.quantity,
     }));
 
-    const { error: itemsError } = await supabase.from('dish_items').insert(itemRows);
+    const { data: insertedItems, error: itemsError } = await supabase
+        .from('dish_items')
+        .insert(itemRows)
+        .select('id, ingredient_id, quantity');
     if (itemsError) {
         await supabase.from('dishes').delete().eq('id', createdDish.id);
         throw itemsError;
     }
 
-    return mapDishFromDb({ ...createdDish, dish_items: itemRows });
+    return mapDishFromDb({ ...createdDish, dish_items: insertedItems });
+}
+
+export async function updateDishInDb(dish) {
+    const { data: existingRows, error: existingError } = await supabase
+        .from('dish_items')
+        .select('id, ingredient_id')
+        .eq('dish_id', dish.id);
+
+    if (existingError) throw existingError;
+
+    const { error: dishError } = await supabase
+        .from('dishes')
+        .update({
+            name: dish.name,
+            sale_price: dish.salePrice ?? null,
+        })
+        .eq('id', dish.id);
+
+    if (dishError) throw dishError;
+
+    const validItems = dish.items.filter((item) => item.ingredientId !== null && item.ingredientId !== undefined);
+    if (validItems.length > 0) {
+        const upsertRows = validItems.map((item) => ({
+            dish_id: dish.id,
+            ingredient_id: item.ingredientId,
+            quantity: item.quantity,
+        }));
+
+        const { error: upsertError } = await supabase
+            .from('dish_items')
+            .upsert(upsertRows, { onConflict: 'dish_id,ingredient_id' });
+
+        if (upsertError) throw upsertError;
+    }
+
+    const nullItems = dish.items.filter((item) => item.ingredientId === null && item.rowId);
+    for (const item of nullItems) {
+        const { error: nullUpdateError } = await supabase
+            .from('dish_items')
+            .update({ quantity: item.quantity })
+            .eq('id', item.rowId)
+            .eq('dish_id', dish.id);
+
+        if (nullUpdateError) throw nullUpdateError;
+    }
+
+    const keptIngredientIds = new Set(validItems.map((item) => item.ingredientId));
+    const keptNullRowIds = new Set(nullItems.map((item) => item.rowId));
+    const removedRowIds = (existingRows || [])
+        .filter((row) =>
+            row.ingredient_id !== null
+                ? !keptIngredientIds.has(row.ingredient_id)
+                : !keptNullRowIds.has(row.id)
+        )
+        .map((row) => row.id);
+
+    if (removedRowIds.length > 0) {
+        const { error: deleteError } = await supabase
+            .from('dish_items')
+            .delete()
+            .eq('dish_id', dish.id)
+            .in('id', removedRowIds);
+
+        if (deleteError) throw deleteError;
+    }
+
+    const { data, error: fetchError } = await supabase
+        .from('dishes')
+        .select('id, name, sale_price, dish_items(id, ingredient_id, quantity)')
+        .eq('id', dish.id)
+        .single();
+
+    if (fetchError) throw fetchError;
+    return mapDishFromDb(data);
 }
 
 export async function updateDishSalePriceInDb(id, salePrice) {
@@ -112,7 +190,7 @@ export async function updateDishSalePriceInDb(id, salePrice) {
         .from('dishes')
         .update({ sale_price: salePrice ?? null })
         .eq('id', id)
-        .select('id, name, sale_price, dish_items(ingredient_id, quantity)')
+        .select('id, name, sale_price, dish_items(id, ingredient_id, quantity)')
         .single();
 
     if (error) throw error;

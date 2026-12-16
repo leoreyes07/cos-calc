@@ -123,6 +123,7 @@ function SalePriceSection({ dish, totalCost, onUpdateSalePrice, currency, exchan
 export default function CostSummary({
   dishes,
   ingredients,
+  onEdit,
   onUpdateSalePrice,
   onDelete,
   currency,
@@ -148,16 +149,36 @@ export default function CostSummary({
             <div>
               <div className="row-between">
                 <h3>{dish.name}</h3>
-                {onDelete && (
-                  <button onClick={() => onDelete(dish.id)} className="btn-danger-link">
-                    {t('common.delete')}
-                  </button>
+                {(onEdit || onDelete) && (
+                  <div className="row-actions">
+                    {onEdit && (
+                      <button
+                        type="button"
+                        onClick={() => onEdit(dish)}
+                        className="btn-link sale-action-btn"
+                      >
+                        {t('common.edit')}
+                      </button>
+                    )}
+                    {onDelete && (
+                      <button
+                        type="button"
+                        onClick={() => onDelete(dish.id)}
+                        className="btn-danger-link"
+                      >
+                        {t('common.delete')}
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
 
               <ul className="dish-list">
-                {breakdown.map((item) => (
-                  <li key={item.ingredientId} className="row-between">
+                {breakdown.map((item, index) => (
+                  <li
+                    key={item.rowId || item.ingredientId || index}
+                    className="row-between"
+                  >
                     <span>
                       {item.name} ({item.quantity} {item.unit})
                     </span>

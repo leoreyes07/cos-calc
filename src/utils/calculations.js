@@ -51,24 +51,28 @@ export function getUnitCost(ingredient) {
 
 export function calculateDishCost(dish, ingredients) {
   const breakdown = dish.items.map((item) => {
+    const rawQty = Number(item.quantity);
+    const safeQty = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 0;
     const ingredient = ingredients.find((ing) => ing.id === item.ingredientId);
     if (!ingredient) {
       return {
+        rowId: item.rowId,
         ingredientId: item.ingredientId,
         name: 'Deleted ingredient',
-        quantity: item.quantity,
+        quantity: safeQty,
         unit: '',
         cost: 0,
       };
     }
 
     const unitCost = getUnitCost(ingredient);
-    const cost = unitCost * Number(item.quantity);
+    const cost = unitCost * safeQty;
 
     return {
+      rowId: item.rowId,
       ingredientId: ingredient.id,
       name: ingredient.name,
-      quantity: Number(item.quantity),
+      quantity: safeQty,
       unit: getBaseUnit(ingredient.purchaseUnit),
       cost,
     };

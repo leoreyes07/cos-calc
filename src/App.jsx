@@ -10,6 +10,7 @@ import {
   deleteIngredientFromDb,
   fetchDishes,
   createDish,
+  updateDishInDb,
   updateDishSalePriceInDb,
   deleteDishFromDb,
 } from './services/cosCalcService';
@@ -117,6 +118,14 @@ export default function App() {
       setError('');
       await deleteIngredientFromDb(id);
       setIngredients((prev) => prev.filter((item) => item.id !== id));
+      setDishes((prev) =>
+        prev.map((dish) => ({
+          ...dish,
+          items: dish.items.map((item) =>
+            item.ingredientId === id ? { ...item, ingredientId: null } : item
+          ),
+        }))
+      );
     } catch (err) {
       setError(err.message);
     }
@@ -127,8 +136,22 @@ export default function App() {
       setError('');
       const created = await createDish(dish);
       setDishes((prev) => [created, ...prev]);
+      return true;
     } catch (err) {
       setError(err.message);
+      return false;
+    }
+  };
+
+  const updateDish = async (updated) => {
+    try {
+      setError('');
+      const saved = await updateDishInDb(updated);
+      setDishes((prev) => prev.map((dish) => (dish.id === saved.id ? saved : dish)));
+      return true;
+    } catch (err) {
+      setError(err.message);
+      return false;
     }
   };
 
@@ -263,6 +286,7 @@ export default function App() {
                 ingredients={ingredients}
                 dishes={dishes}
                 onAdd={addDish}
+                onUpdate={updateDish}
                 onUpdateSalePrice={updateDishSalePrice}
                 onDelete={deleteDish}
                 currency={activeCurrency}

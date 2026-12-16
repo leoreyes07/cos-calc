@@ -3,19 +3,39 @@ import {
   getBaseUnit,
   calculateDishCost,
   calculateDishProfit,
+  convertFromBase,
   convertToBase,
   getCurrencySymbol,
   formatCurrency,
 } from '../utils/calculations';
 import { useTranslation } from '../i18n/LanguageContext';
 
-export default function DishForm({ ingredients, onAdd, currency, exchangeRate }) {
+export default function DishForm({
+  ingredients,
+  onSubmit,
+  onAdd,
+  editing = null,
+  onCancel,
+  currency,
+  exchangeRate,
+}) {
   const { t } = useTranslation();
-  const [name, setName] = useState('');
-  const [salePrice, setSalePrice] = useState('');
+
+  const initialSalePrice =
+    editing && editing.salePrice !== null && editing.salePrice !== undefined
+      ? String(Number(convertFromBase(editing.salePrice, currency, exchangeRate).toFixed(2)))
+      : '';
+
+  const [name, setName] = useState(editing?.name ?? '');
+  const [salePrice, setSalePrice] = useState(initialSalePrice);
   const [selectedId, setSelectedId] = useState('');
   const [quantity, setQuantity] = useState('');
-  const [items, setItems] = useState([]);
+  const [items, setItems] = useState(() =>
+    (editing?.items ?? []).map((item) => ({
+      ...item,
+      quantity: String(item.quantity),
+    }))
+  );
 
   const currencySymbol = getCurrencySymbol(currency);
   const selectedIngredient = ingredients.find((ing) => ing.id === selectedId);
@@ -29,41 +49,65 @@ export default function DishForm({ ingredients, onAdd, currency, exchangeRate })
       if (exists) {
         return prev.map((item) =>
           item.ingredientId === selectedId
-            ? { ...item, quantity: item.quantity + Number(quantity) }
+            ? {
+                ...item,
+                quantity: String(
+                  Number(((Number(item.quantity) || 0) + Number(quantity)).toPrecision(12))
+                ),
+              }
             : item
         );
       }
-      return [...prev, { ingredientId: selectedId, quantity: Number(quantity) }];
+      return [...prev, { ingredientId: selectedId, quantity: String(Number(quantity)) }];
     });
 
     setQuantity('');
   };
 
-  const handleRemoveItem = (ingredientId) => {
-    setItems((prev) => prev.filter((item) => item.ingredientId !== ingredientId));
+  const handleItemQuantityChange = (targetIndex, nextQty) => {
+    setItems((prev) =>
+      prev.map((item, idx) => (idx === targetIndex ? { ...item, quantity: nextQty } : item))
+    );
   };
 
-  const salePriceBase =
-    salePrice !== '' && Number(salePrice) > 0
+  const handleRemoveItem = (targetIndex) => {
+    setItems((prev) => prev.filter((_, idx) => idx !== targetIndex));
+  };
+
+  const priceUnchanged = Boolean(editing) && salePrice === initialSalePrice;
+  const salePriceBase = priceUnchanged
+    ? editing.salePrice ?? null
+    : salePrice !== '' && Number(salePrice) > 0
       ? convertToBase(Number(salePrice), currency, exchangeRate)
       : null;
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!name.trim() || items.length === 0) return;
+  const hasValidItems =
+    items.length > 0 && items.every((item) => Number.isFinite(Number(item.quantity)) && Number(item.quantity) > 0);
 
-    onAdd({
-      id: crypto.randomUUID(),
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!name.trim() || !hasValidItems) return;
+
+    const existingIngredientIds = new Set(ingredients.map((ing) => ing.id));
+    const submitHandler = onSubmit || onAdd;
+    const saved = await submitHandler({
+      id: editing ? editing.id : crypto.randomUUID(),
       name: name.trim(),
       salePrice: salePriceBase,
-      items,
+      items: items.map((item) => ({
+        rowId: item.rowId,
+        ingredientId: existingIngredientIds.has(item.ingredientId) ? item.ingredientId : null,
+        quantity: Number(item.quantity),
+      })),
     });
 
-    setName('');
-    setSalePrice('');
-    setItems([]);
-    setSelectedId('');
-    setQuantity('');
+    if (!editing && saved !== false) {
+      setName('');
+      setSalePrice('');
+      setItems([]);
+      setSelectedId('');
+      setQuantity('');
+    }
   };
 
   const preview = calculateDishCost({ items }, ingredients);
@@ -72,7 +116,7 @@ export default function DishForm({ ingredients, onAdd, currency, exchangeRate })
   return (
     <form onSubmit={handleSubmit} className="card stack-sm">
       <h2 className="section-title" style={{ marginBottom: 0 }}>
-        {t('dishForm.title')}
+        {editing ? t('dishForm.editTitle') : t('dishForm.title')}
       </h2>
 
       <div className="form-grid-2">
@@ -127,18 +171,32 @@ export default function DishForm({ ingredients, onAdd, currency, exchangeRate })
 
       {items.length > 0 && (
         <div className="preview-box">
-          {preview.breakdown.map((item) => (
-            <div key={item.ingredientId} className="row-between">
-              <span>
-                {item.name} ({item.quantity} {item.unit})
-              </span>
+          {preview.breakdown.map((item, index) => (
+            <div
+              key={item.rowId || item.ingredientId || index}
+              className="row-between dish-item-edit-row"
+            >
+              <span>{item.name}</span>
               <div className="row-actions">
+                <div className="dish-item-qty-group">
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    aria-label={`${item.name} ${t('dishForm.qty')}`}
+                    value={items[index]?.quantity ?? ''}
+                    onChange={(e) => handleItemQuantityChange(index, e.target.value)}
+                    className="input dish-item-qty-input"
+                    required
+                  />
+                  {item.unit && <span className="dish-item-unit">{item.unit}</span>}
+                </div>
                 <span className="font-medium">
                   {formatCurrency(item.cost, currency, exchangeRate)}
                 </span>
                 <button
                   type="button"
-                  onClick={() => handleRemoveItem(item.ingredientId)}
+                  onClick={() => handleRemoveItem(index)}
                   className="btn-danger-link"
                 >
                   {t('common.remove')}
@@ -174,10 +232,15 @@ export default function DishForm({ ingredients, onAdd, currency, exchangeRate })
         </div>
       )}
 
-      <div>
-        <button type="submit" disabled={items.length === 0} className="btn btn-primary">
-          {t('dishForm.save')}
+      <div className="row-actions">
+        <button type="submit" disabled={!hasValidItems} className="btn btn-primary">
+          {editing ? t('dishForm.update') : t('dishForm.save')}
         </button>
+        {editing && (
+          <button type="button" onClick={onCancel} className="btn btn-dark">
+            {t('common.cancel')}
+          </button>
+        )}
       </div>
     </form>
   );

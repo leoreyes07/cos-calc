@@ -47,6 +47,7 @@ export const translations = {
     'ingredientForm.qtyPlaceholder': 'Package quantity',
     'ingredientForm.save': 'Save ingredient',
     'dishForm.title': 'New dish',
+    'dishForm.editTitle': 'Edit dish',
     'dishForm.namePlaceholder': 'Dish name (Ex: Banana Split)',
     'dishForm.salePricePlaceholder': 'Selling price ({symbol})',
     'dishForm.salePrice': 'Selling price',
@@ -56,6 +57,7 @@ export const translations = {
     'dishForm.addToRecipe': '+ Add to recipe',
     'dishForm.estimatedTotal': 'Estimated total cost',
     'dishForm.save': 'Save dish',
+    'dishForm.update': 'Update dish',
   },
   es: {
     'nav.dashboard': 'Resumen',
@@ -102,6 +104,7 @@ export const translations = {
     'ingredientForm.qtyPlaceholder': 'Cantidad del paquete',
     'ingredientForm.save': 'Guardar ingrediente',
     'dishForm.title': 'Nuevo plato',
+    'dishForm.editTitle': 'Editar plato',
     'dishForm.namePlaceholder': 'Nombre del plato (Ej: Banana Split)',
     'dishForm.salePricePlaceholder': 'Precio de venta ({symbol})',
     'dishForm.salePrice': 'Precio de venta',
@@ -111,6 +114,7 @@ export const translations = {
     'dishForm.addToRecipe': '+ Agregar a la receta',
     'dishForm.estimatedTotal': 'Costo total estimado',
     'dishForm.save': 'Guardar plato',
+    'dishForm.update': 'Actualizar plato',
   },
 };
 

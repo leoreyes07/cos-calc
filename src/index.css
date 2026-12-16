@@ -498,3 +498,25 @@ body {
 .profit-negative {
   color: var(--danger);
 }
+
+.dish-item-edit-row {
+  flex-wrap: wrap;
+}
+
+.dish-item-qty-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dish-item-qty-input {
+  width: 84px;
+  padding: 5px 8px;
+  text-align: right;
+}
+
+.dish-item-unit {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  min-width: 18px;
+}

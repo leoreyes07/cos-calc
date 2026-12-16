@@ -42,6 +42,25 @@ describe('calculations: existing unit and dish cost behavior', () => {
     assert.equal(formatCurrency(result.totalCost), '$ 0.70');
     assert.equal(result.breakdown[2].name, 'Deleted ingredient');
   });
+
+  it('handles empty edited quantities without NaN and preserves item rowId', () => {
+    const result = calculateDishCost(
+      {
+        items: [
+          { rowId: 'row-1', ingredientId: 'ing-1', quantity: '' },
+          { rowId: 'row-2', ingredientId: 'ing-2', quantity: '2' },
+          { rowId: 'row-3', ingredientId: null, quantity: 1 },
+        ],
+      },
+      ingredients
+    );
+
+    assert.equal(result.breakdown[0].rowId, 'row-1');
+    assert.equal(result.breakdown[0].cost, 0);
+    assert.equal(result.breakdown[1].quantity, 2);
+    assert.equal(result.breakdown[2].rowId, 'row-3');
+    assert.equal(formatCurrency(result.totalCost), '$ 0.32');
+  });
 });
 
 describe('calculations: USD and NIO currency conversion', () => {
