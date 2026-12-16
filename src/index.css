@@ -162,6 +162,29 @@ body {
   color: #ffffff;
 }
 
+@media (max-width: 639px) {
+  .header-content {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .header-content .brand-title {
+    width: 100%;
+    text-align: center;
+  }
+
+  .header-actions {
+    width: 100%;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .nav-tabs,
+  .header-utilities {
+    justify-content: center;
+  }
+}
+
 .main-content {
   max-width: 1024px;
   margin: 0 auto;
