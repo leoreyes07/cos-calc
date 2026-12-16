@@ -176,41 +176,6 @@ export default function App() {
         <div className="header-content">
           <h1 className="brand-title">cos-calc</h1>
           <div className="header-actions">
-            <button
-              type="button"
-              onClick={toggleCurrency}
-              className="currency-toggle"
-              aria-label={t('currency.switch', { label: nextCurrency.label })}
-              title={t('currency.switch', { label: nextCurrency.label })}
-            >
-              {nextCurrency.symbol}
-            </button>
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              className="currency-toggle"
-              aria-label={t('language.switch', { label: nextLanguageLabel })}
-              title={t('language.switch', { label: nextLanguageLabel })}
-            >
-              {nextLanguage.toUpperCase()}
-            </button>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="currency-toggle"
-              aria-label={themeLabel}
-              title={themeLabel}
-            >
-              {theme === 'dark' ? '☀️' : '🌙'}
-            </button>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="currency-toggle"
-              title={session.user.email}
-            >
-              Sign out
-            </button>
             <nav className="nav-tabs">
               {tabs.map((tab) => (
                 <button
@@ -222,6 +187,43 @@ export default function App() {
                 </button>
               ))}
             </nav>
+            <div className="header-utilities">
+              <button
+                type="button"
+                onClick={toggleCurrency}
+                className="currency-toggle"
+                aria-label={t('currency.switch', { label: nextCurrency.label })}
+                title={t('currency.switch', { label: nextCurrency.label })}
+              >
+                {nextCurrency.symbol}
+              </button>
+              <button
+                type="button"
+                onClick={toggleLanguage}
+                className="currency-toggle"
+                aria-label={t('language.switch', { label: nextLanguageLabel })}
+                title={t('language.switch', { label: nextLanguageLabel })}
+              >
+                {nextLanguage.toUpperCase()}
+              </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="currency-toggle"
+                aria-label={themeLabel}
+                title={themeLabel}
+              >
+                {theme === 'dark' ? '☀️' : '🌙'}
+              </button>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="currency-toggle"
+                title={session.user.email}
+              >
+                Sign out
+              </button>
+            </div>
           </div>
         </div>
       </header>
