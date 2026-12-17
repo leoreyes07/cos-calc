@@ -257,7 +257,24 @@ body {
 .grid-2 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
+  column-gap: 16px;
+  row-gap: 0;
+}
+
+.dish-slot {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  margin-bottom: 16px;
+}
+
+.dish-slot > .dish-card {
+  grid-row: 1;
+}
+
+.dish-slot > .ai-panel-attached {
+  grid-row: 2;
 }
 
 .form-grid-4 {
@@ -542,4 +559,114 @@ body {
   font-size: 0.75rem;
   color: var(--text-muted);
   min-width: 18px;
+}
+
+/* AI Advisor panel */
+.ai-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ai-section-compact {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-color);
+}
+
+.ai-trigger-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ai-btn {
+  background-color: var(--bg-subtle);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  font-weight: 600;
+}
+
+.ai-btn:hover:not(:disabled) {
+  border-color: var(--accent-hover);
+  background-color: var(--bg-page);
+}
+
+.ai-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ai-btn-compact {
+  padding: 6px 12px;
+  font-size: 0.8125rem;
+}
+
+.ai-panel {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+
+.ai-panel-attached {
+  margin-top: 10px;
+  border-radius: var(--radius);
+  align-self: start;
+}
+
+.ai-panel-error {
+  border-color: var(--danger);
+}
+
+.ai-panel-header {
+  font-size: 0.8125rem;
+}
+
+.ai-badge {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: var(--accent-hover-bg);
+  color: var(--profit-positive);
+  border: 1px solid var(--accent-hover);
+}
+
+.ai-summary {
+  color: var(--text-main);
+}
+
+.ai-detail {
+  color: var(--text-muted);
+}
+
+.ai-detail-label {
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.ai-suggestions-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ai-suggestions {
+  padding-left: 18px;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ai-note {
+  color: var(--text-light);
+  font-style: italic;
 }

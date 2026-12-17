@@ -11,6 +11,8 @@ import {
   formatPercentage,
 } from '../utils/calculations';
 import { useTranslation } from '../i18n/LanguageContext';
+import { useAiAdvisor } from '../hooks/useAiAdvisor';
+import { AiAdvisorTrigger, AiAdvisorResult } from './AiAdvisorPanel';
 
 function SalePriceSection({ dish, totalCost, onUpdateSalePrice, currency, exchangeRate }) {
   const { t } = useTranslation();
@@ -125,6 +127,96 @@ function SalePriceSection({ dish, totalCost, onUpdateSalePrice, currency, exchan
   );
 }
 
+function DishSummaryCard({
+  dish,
+  ingredients,
+  onEdit,
+  onUpdateSalePrice,
+  onDelete,
+  currency,
+  exchangeRate,
+}) {
+  const { t } = useTranslation();
+  const { totalCost, breakdown } = calculateDishCost(dish, ingredients);
+  const advisor = useAiAdvisor({
+    action: 'analyze_dish',
+    dishId: dish.id,
+    currency,
+  });
+
+  return (
+    <div className="dish-slot">
+      <div className="card dish-card">
+        <div>
+          <div className="row-between">
+            <h3>{dish.name}</h3>
+            {(onEdit || onDelete) && (
+              <div className="row-actions">
+                {onEdit && (
+                  <button
+                    type="button"
+                    onClick={() => onEdit(dish)}
+                    className="btn-link sale-action-btn"
+                  >
+                    {t('common.edit')}
+                  </button>
+                )}
+                {onDelete && (
+                  <button
+                    type="button"
+                    onClick={() => onDelete(dish.id)}
+                    className="btn-danger-link"
+                  >
+                    {t('common.delete')}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <ul className="dish-list">
+            {breakdown.map((item, index) => (
+              <li
+                key={item.rowId || item.ingredientId || index}
+                className="row-between"
+              >
+                <span>
+                  {item.name} ({item.quantity} {item.unit})
+                </span>
+                <span>{formatCurrency(item.cost, currency, exchangeRate)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="divider-top">
+          <div className="row-between">
+            <span className="font-medium">{t('summary.totalCost')}</span>
+            <span className="dish-total">
+              {formatCurrency(totalCost, currency, exchangeRate)}
+            </span>
+          </div>
+
+          <SalePriceSection
+            key={`${dish.id}-${currency}`}
+            dish={dish}
+            totalCost={totalCost}
+            onUpdateSalePrice={onUpdateSalePrice}
+            currency={currency}
+            exchangeRate={exchangeRate}
+          />
+
+          <div className="ai-section ai-section-compact">
+            <AiAdvisorTrigger action="analyze_dish" advisor={advisor} compact />
+          </div>
+        </div>
+      </div>
+
+      <AiAdvisorResult advisor={advisor} attached />
+    </div>
+  );
+}
+
 export default function CostSummary({
   dishes,
   ingredients,
@@ -146,73 +238,18 @@ export default function CostSummary({
 
   return (
     <div className="grid-2">
-      {dishes.map((dish) => {
-        const { totalCost, breakdown } = calculateDishCost(dish, ingredients);
-
-        return (
-          <div key={dish.id} className="card dish-card">
-            <div>
-              <div className="row-between">
-                <h3>{dish.name}</h3>
-                {(onEdit || onDelete) && (
-                  <div className="row-actions">
-                    {onEdit && (
-                      <button
-                        type="button"
-                        onClick={() => onEdit(dish)}
-                        className="btn-link sale-action-btn"
-                      >
-                        {t('common.edit')}
-                      </button>
-                    )}
-                    {onDelete && (
-                      <button
-                        type="button"
-                        onClick={() => onDelete(dish.id)}
-                        className="btn-danger-link"
-                      >
-                        {t('common.delete')}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <ul className="dish-list">
-                {breakdown.map((item, index) => (
-                  <li
-                    key={item.rowId || item.ingredientId || index}
-                    className="row-between"
-                  >
-                    <span>
-                      {item.name} ({item.quantity} {item.unit})
-                    </span>
-                    <span>{formatCurrency(item.cost, currency, exchangeRate)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="divider-top">
-              <div className="row-between">
-                <span className="font-medium">{t('summary.totalCost')}</span>
-                <span className="dish-total">
-                  {formatCurrency(totalCost, currency, exchangeRate)}
-                </span>
-              </div>
-
-              <SalePriceSection
-                key={`${dish.id}-${currency}`}
-                dish={dish}
-                totalCost={totalCost}
-                onUpdateSalePrice={onUpdateSalePrice}
-                currency={currency}
-                exchangeRate={exchangeRate}
-              />
-            </div>
-          </div>
-        );
-      })}
+      {dishes.map((dish) => (
+        <DishSummaryCard
+          key={dish.id}
+          dish={dish}
+          ingredients={ingredients}
+          onEdit={onEdit}
+          onUpdateSalePrice={onUpdateSalePrice}
+          onDelete={onDelete}
+          currency={currency}
+          exchangeRate={exchangeRate}
+        />
+      ))}
     </div>
   );
 }
