@@ -11,7 +11,11 @@ import {
   getUnitCost,
   calculateDishCost,
   calculateDishProfit,
+  roundTo,
+  isNegativeCurrency,
   formatCurrency,
+  formatPercentage,
+  buildDishFinancialSummary,
 } from './calculations.js';
 
 describe('calculations: existing unit and dish cost behavior', () => {
@@ -100,6 +104,20 @@ describe('calculations: USD and NIO currency conversion', () => {
     assert.equal(formatCurrency(-0.5, 'USD', 36.62), '-$ 0.50');
     assert.equal(formatCurrency(-0.5, 'NIO', 36.62), '-C$ 18.31');
   });
+
+  it('eliminates -0.00 and aligns negative currency detection with displayed rounding', () => {
+    assert.equal(roundTo(0.1 + 0.2, 2), 0.3);
+    assert.equal(roundTo(1.005, 2), 1.01);
+    assert.equal(roundTo(-1.005, 2), -1.01);
+    assert.equal(roundTo(1e14, 2), 1e14);
+    assert.equal(roundTo(1e307, 2), 1e307);
+    assert.equal(roundTo(-0.001, 2), 0);
+    assert.equal(Object.is(roundTo(-0.001, 2), -0), false);
+    assert.equal(formatCurrency(-0.001, 'USD', 36.62), '$ 0.00');
+    assert.equal(isNegativeCurrency(-0.001, 'USD', 36.62), false);
+    assert.equal(isNegativeCurrency(-0.001, 'NIO', 36.62), true);
+    assert.equal(formatCurrency(-0.001, 'NIO', 36.62), '-C$ 0.04');
+  });
 });
 
 describe('calculations: dish selling price, profit, and margin', () => {
@@ -119,6 +137,12 @@ describe('calculations: dish selling price, profit, and margin', () => {
     assert.ok(Math.abs(result.margin - (-100 / 3)) < 1e-9);
   });
 
+  it('formats percentages without negative zero', () => {
+    assert.equal(formatPercentage(72), '72.0%');
+    assert.equal(formatPercentage(-33.333), '-33.3%');
+    assert.equal(formatPercentage(-0.04), '0.0%');
+  });
+
   it('returns empty pricing state when salePrice is missing, zero, or invalid', () => {
     for (const invalid of [null, undefined, '', 0, -3, NaN]) {
       assert.deepEqual(calculateDishProfit(1.5, invalid), {
@@ -128,5 +152,63 @@ describe('calculations: dish selling price, profit, and margin', () => {
         margin: null,
       });
     }
+  });
+});
+
+describe('calculations: deterministic dish financial summary (AI-ready, PII-free)', () => {
+  const ingredients = [
+    { id: 'ing-1', name: 'Vanilla Ice Cream', purchasePrice: 24, purchaseQty: 4, purchaseUnit: 'kg' },
+    { id: 'ing-2', name: 'Waffle Cone', purchasePrice: 8, purchaseQty: 50, purchaseUnit: 'u' },
+  ];
+
+  const dish = {
+    id: 'dish-secret-uuid',
+    user_id: 'user-secret-uuid',
+    name: 'Single Cone',
+    salePrice: 2.5,
+    items: [
+      { rowId: 'row-1', ingredientId: 'ing-1', quantity: 90 },
+      { rowId: 'row-2', ingredientId: 'ing-2', quantity: 1 },
+    ],
+  };
+
+  it('builds a deterministic USD summary with no IDs or PII', () => {
+    const summary = buildDishFinancialSummary(dish, ingredients, 'USD', 36.62);
+    assert.deepEqual(summary, {
+      dishName: 'Single Cone',
+      currency: 'USD',
+      totalCost: 0.7,
+      salePrice: 2.5,
+      profit: 1.8,
+      marginPercent: 72,
+      items: [
+        { name: 'Vanilla Ice Cream', quantity: 90, unit: 'g', cost: 0.54 },
+        { name: 'Waffle Cone', quantity: 1, unit: 'u', cost: 0.16 },
+      ],
+    });
+    assert.equal('id' in summary, false);
+    assert.equal('user_id' in summary, false);
+    assert.equal(buildDishFinancialSummary(dish, ingredients, 'toString', 36.62).currency, 'USD');
+  });
+
+  it('builds a deterministic NIO summary and handles dishes without salePrice', () => {
+    const summary = buildDishFinancialSummary(
+      { ...dish, salePrice: null },
+      ingredients,
+      'NIO',
+      36.62
+    );
+    assert.deepEqual(summary, {
+      dishName: 'Single Cone',
+      currency: 'NIO',
+      totalCost: 25.63,
+      salePrice: null,
+      profit: null,
+      marginPercent: null,
+      items: [
+        { name: 'Vanilla Ice Cream', quantity: 90, unit: 'g', cost: 19.77 },
+        { name: 'Waffle Cone', quantity: 1, unit: 'u', cost: 5.86 },
+      ],
+    });
   });
 });

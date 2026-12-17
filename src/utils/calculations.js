@@ -106,6 +106,28 @@ export function calculateDishProfit(totalCost, salePrice) {
   };
 }
 
+export function roundTo(value, decimals = 2) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return 0;
+  const factor = 10 ** decimals;
+  const scaled = Math.abs(numeric) * factor;
+  if (!Number.isFinite(scaled) || scaled >= 2 ** 51) {
+    return Object.is(numeric, -0) ? 0 : numeric;
+  }
+  const rounded = (Math.sign(numeric) * Math.round(scaled + Number.EPSILON * Math.max(1, scaled))) / factor;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+export function isNegativeCurrency(
+  amount,
+  currency = 'USD',
+  exchangeRate = DEFAULT_EXCHANGE_RATE,
+  decimals = 2
+) {
+  const converted = convertFromBase(amount, currency, exchangeRate);
+  return roundTo(converted, decimals) < 0;
+}
+
 export function formatCurrency(
   amount,
   currency = 'USD',
@@ -114,7 +136,43 @@ export function formatCurrency(
 ) {
   const symbol = getCurrencySymbol(currency);
   const converted = convertFromBase(amount, currency, exchangeRate);
-  const rounded = Number(converted.toFixed(decimals));
+  const rounded = roundTo(converted, decimals);
   const sign = rounded < 0 ? '-' : '';
   return `${sign}${symbol} ${Math.abs(rounded).toFixed(decimals)}`;
+}
+
+export function formatPercentage(value, decimals = 1) {
+  const rounded = roundTo(value, decimals);
+  return `${rounded.toFixed(decimals)}%`;
+}
+
+export function buildDishFinancialSummary(
+  dish,
+  ingredients,
+  currency = 'USD',
+  exchangeRate = DEFAULT_EXCHANGE_RATE
+) {
+  const activeCurrency = Object.hasOwn(CURRENCIES, currency) ? currency : 'USD';
+  const safeRate = getSafeExchangeRate(exchangeRate);
+  const { totalCost, breakdown } = calculateDishCost(dish, ingredients);
+  const pricing = calculateDishProfit(totalCost, dish.salePrice);
+
+  return {
+    dishName: String(dish.name ?? '').trim(),
+    currency: activeCurrency,
+    totalCost: roundTo(convertFromBase(totalCost, activeCurrency, safeRate), 2),
+    salePrice: pricing.hasSalePrice
+      ? roundTo(convertFromBase(pricing.salePrice, activeCurrency, safeRate), 2)
+      : null,
+    profit: pricing.hasSalePrice
+      ? roundTo(convertFromBase(pricing.profit, activeCurrency, safeRate), 2)
+      : null,
+    marginPercent: pricing.hasSalePrice ? roundTo(pricing.margin, 1) : null,
+    items: breakdown.map((item) => ({
+      name: item.name,
+      quantity: item.quantity,
+      unit: item.unit,
+      cost: roundTo(convertFromBase(item.cost, activeCurrency, safeRate), 2),
+    })),
+  };
 }

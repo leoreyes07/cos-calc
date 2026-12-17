@@ -5,7 +5,10 @@ import {
   convertFromBase,
   convertToBase,
   getCurrencySymbol,
+  isNegativeCurrency,
+  roundTo,
   formatCurrency,
+  formatPercentage,
 } from '../utils/calculations';
 import { useTranslation } from '../i18n/LanguageContext';
 
@@ -98,7 +101,9 @@ function SalePriceSection({ dish, totalCost, onUpdateSalePrice, currency, exchan
             <span className="sale-meta-label">{t('summary.profit')}</span>
             <span
               className={`font-medium ${
-                pricing.profit >= 0 ? 'profit-positive' : 'profit-negative'
+                isNegativeCurrency(pricing.profit, currency, exchangeRate)
+                  ? 'profit-negative'
+                  : 'profit-positive'
               }`}
             >
               {formatCurrency(pricing.profit, currency, exchangeRate)}
@@ -108,10 +113,10 @@ function SalePriceSection({ dish, totalCost, onUpdateSalePrice, currency, exchan
             <span className="sale-meta-label">{t('summary.margin')}</span>
             <span
               className={`font-medium ${
-                pricing.margin >= 0 ? 'profit-positive' : 'profit-negative'
+                roundTo(pricing.margin, 1) < 0 ? 'profit-negative' : 'profit-positive'
               }`}
             >
-              {pricing.margin.toFixed(1)}%
+              {formatPercentage(pricing.margin)}
             </span>
           </div>
         </>

@@ -6,7 +6,10 @@ import {
   convertFromBase,
   convertToBase,
   getCurrencySymbol,
+  isNegativeCurrency,
+  roundTo,
   formatCurrency,
+  formatPercentage,
 } from '../utils/calculations';
 import { useTranslation } from '../i18n/LanguageContext';
 
@@ -218,13 +221,25 @@ export default function DishForm({
               </div>
               <div className="row-between">
                 <span>{t('summary.profit')}</span>
-                <span
-                  className={`font-medium ${
-                    previewPricing.profit >= 0 ? 'profit-positive' : 'profit-negative'
-                  }`}
-                >
-                  {formatCurrency(previewPricing.profit, currency, exchangeRate)} (
-                  {previewPricing.margin.toFixed(1)}%)
+                <span className="font-medium">
+                  <span
+                    className={
+                      isNegativeCurrency(previewPricing.profit, currency, exchangeRate)
+                        ? 'profit-negative'
+                        : 'profit-positive'
+                    }
+                  >
+                    {formatCurrency(previewPricing.profit, currency, exchangeRate)}
+                  </span>{' '}
+                  <span
+                    className={
+                      roundTo(previewPricing.margin, 1) < 0
+                        ? 'profit-negative'
+                        : 'profit-positive'
+                    }
+                  >
+                    ({formatPercentage(previewPricing.margin)})
+                  </span>
                 </span>
               </div>
             </>
