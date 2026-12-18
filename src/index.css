@@ -736,3 +736,77 @@ body {
   font-size: 0.75rem;
   color: var(--text-light);
 }
+
+/* Phones and tablets: horizontal centering for buttons, toolbars, and cards */
+@media (max-width: 1024px) {
+  .header-content,
+  .header-actions,
+  .nav-tabs,
+  .header-utilities {
+    justify-content: center;
+  }
+
+  .section-title {
+    text-align: center;
+  }
+
+  .dashboard > .grid-3 {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .dashboard > .grid-3 > .card {
+    flex: 1 1 200px;
+    max-width: 320px;
+    width: 100%;
+    text-align: center;
+  }
+
+  .dashboard-summary-header {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .dashboard-ai-toolbar,
+  .ai-trigger-row,
+  .card > .row-actions {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .business-profile-card {
+    max-width: 560px;
+    width: 100%;
+    margin-inline: auto;
+  }
+
+  .business-profile-hint,
+  .business-profile-privacy,
+  .card.empty-state {
+    text-align: center;
+  }
+
+  .grid-2 {
+    grid-template-columns: minmax(0, 560px);
+    justify-content: center;
+    justify-items: center;
+  }
+
+  .dish-slot,
+  .dish-card,
+  .ai-panel-attached {
+    width: 100%;
+  }
+
+  .dashboard .dish-card > div > .row-between {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .dashboard .stack-sm > .ai-panel {
+    max-width: 560px;
+    width: 100%;
+    margin-inline: auto;
+  }
+}
