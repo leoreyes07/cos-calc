@@ -1,8 +1,18 @@
 import { useState } from 'react';
-import { requestDishAdvice, requestMenuSummary } from '../services/aiService';
+import {
+  requestDishAdvice,
+  requestMarketStrategy,
+  requestMenuSummary,
+} from '../services/aiService';
 import { useTranslation } from '../i18n/LanguageContext';
 
-export function useAiAdvisor({ action, dishId = null, currency, disabled = false }) {
+export function useAiAdvisor({
+  action,
+  dishId = null,
+  currency,
+  disabled = false,
+  onProfileRequired = null,
+}) {
   const { language, t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
@@ -17,13 +27,22 @@ export function useAiAdvisor({ action, dishId = null, currency, disabled = false
     setIsOpen(true);
 
     try {
-      const response =
-        action === 'analyze_dish'
-          ? await requestDishAdvice({ dishId, currency, language })
-          : await requestMenuSummary({ currency, language });
+      let response;
+      if (action === 'analyze_dish') {
+        response = await requestDishAdvice({ dishId, currency, language });
+      } else if (action === 'market_strategy') {
+        response = await requestMarketStrategy({ currency, language });
+      } else {
+        response = await requestMenuSummary({ currency, language });
+      }
       setResult(response);
     } catch (err) {
-      if (
+      if (err?.code === 'BUSINESS_PROFILE_REQUIRED') {
+        setErrorMessage(t('ai.businessProfileRequired'));
+        if (typeof onProfileRequired === 'function') {
+          onProfileRequired();
+        }
+      } else if (
         err?.status === 429 ||
         err?.code === 'RATE_LIMIT_EXCEEDED' ||
         err?.code === 'GEMINI_RATE_LIMITED'

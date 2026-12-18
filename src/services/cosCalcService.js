@@ -1,4 +1,8 @@
 import { supabase } from '../lib/supabase';
+import {
+    mapBusinessProfileFromDb,
+    normalizeBusinessProfileInput,
+} from '../utils/businessProfile';
 
 function mapIngredientFromDb(row) {
     return {
@@ -200,4 +204,36 @@ export async function updateDishSalePriceInDb(id, salePrice) {
 export async function deleteDishFromDb(id) {
     const { error } = await supabase.from('dishes').delete().eq('id', id);
     if (error) throw error;
+}
+
+export async function fetchBusinessProfile() {
+    const { data, error } = await supabase
+        .from('business_profiles')
+        .select('business_type, city, country, operation_model, target_segment, local_notes')
+        .maybeSingle();
+
+    if (error) throw error;
+    return mapBusinessProfileFromDb(data);
+}
+
+export async function upsertBusinessProfile(userId, profile) {
+    const { valid, payload } = normalizeBusinessProfileInput(profile);
+    if (!valid) {
+        throw new Error('Business type, city, and country are required (at least 2 characters each).');
+    }
+
+    const { data, error } = await supabase
+        .from('business_profiles')
+        .upsert(
+            {
+                user_id: userId,
+                ...payload,
+            },
+            { onConflict: 'user_id' }
+        )
+        .select('business_type, city, country, operation_model, target_segment, local_notes')
+        .single();
+
+    if (error) throw error;
+    return mapBusinessProfileFromDb(data);
 }

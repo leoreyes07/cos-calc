@@ -13,6 +13,8 @@ import {
   updateDishInDb,
   updateDishSalePriceInDb,
   deleteDishFromDb,
+  fetchBusinessProfile,
+  upsertBusinessProfile,
 } from './services/cosCalcService';
 import AuthForm from './components/AuthForm';
 import Dashboard from './pages/Dashboard';
@@ -30,6 +32,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [ingredients, setIngredients] = useState([]);
   const [dishes, setDishes] = useState([]);
+  const [businessProfile, setBusinessProfile] = useState(null);
   const [dataLoading, setDataLoading] = useState(false);
   const [error, setError] = useState('');
   const [currency, setCurrency] = useLocalStorage('cos_calc_currency', 'USD');
@@ -57,6 +60,7 @@ export default function App() {
     if (!session?.user?.id) {
       setIngredients([]);
       setDishes([]);
+      setBusinessProfile(null);
       return;
     }
 
@@ -64,11 +68,12 @@ export default function App() {
     setDataLoading(true);
     setError('');
 
-    Promise.all([fetchIngredients(), fetchDishes()])
-      .then(([loadedIngredients, loadedDishes]) => {
+    Promise.all([fetchIngredients(), fetchDishes(), fetchBusinessProfile()])
+      .then(([loadedIngredients, loadedDishes, loadedProfile]) => {
         if (cancelled) return;
         setIngredients(loadedIngredients);
         setDishes(loadedDishes);
+        setBusinessProfile(loadedProfile);
       })
       .catch((err) => {
         if (!cancelled) setError(err.message);
@@ -175,6 +180,22 @@ export default function App() {
     }
   };
 
+  const saveBusinessProfile = async (profileInput) => {
+    if (!session?.user?.id) {
+      return { ok: false, error: 'Unauthorized' };
+    }
+
+    try {
+      setError('');
+      const saved = await upsertBusinessProfile(session.user.id, profileInput);
+      setBusinessProfile(saved);
+      return { ok: true };
+    } catch (err) {
+      setError(err.message);
+      return { ok: false, error: err.message };
+    }
+  };
+
   if (authLoading) {
     return (
       <div className="main-content">
@@ -266,6 +287,8 @@ export default function App() {
               <Dashboard
                 ingredients={ingredients}
                 dishes={dishes}
+                businessProfile={businessProfile}
+                onSaveBusinessProfile={saveBusinessProfile}
                 onUpdateSalePrice={updateDishSalePrice}
                 currency={activeCurrency}
                 exchangeRate={exchangeRate}

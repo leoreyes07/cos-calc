@@ -40,3 +40,11 @@ export function requestMenuSummary({ currency, language }) {
     language,
   });
 }
+
+export function requestMarketStrategy({ currency, language }) {
+  return invokeGeminiAdvisor({
+    action: 'market_strategy',
+    currency,
+    language,
+  });
+}

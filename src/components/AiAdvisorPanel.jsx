@@ -13,7 +13,9 @@ export function AiAdvisorTrigger({
     ? t('ai.analyzing')
     : action === 'analyze_dish'
       ? t('ai.analyzeDish')
-      : t('ai.analyzeMenu');
+      : action === 'market_strategy'
+        ? t('ai.marketStrategy')
+        : t('ai.analyzeMenu');
 
   return (
     <div className="ai-trigger-row">
@@ -40,7 +42,7 @@ export function AiAdvisorTrigger({
   );
 }
 
-export function AiAdvisorResult({ advisor, attached = false }) {
+export function AiAdvisorResult({ advisor, attached = false, title = null }) {
   const { t } = useTranslation();
   const { result, errorMessage, isOpen } = advisor;
 
@@ -61,7 +63,7 @@ export function AiAdvisorResult({ advisor, attached = false }) {
   return (
     <div className={`ai-panel${attachedClass}`}>
       <div className="row-between ai-panel-header">
-        <span className="font-medium">{t('ai.title')}</span>
+        <span className="font-medium">{title || t('ai.title')}</span>
         {result.cached && <span className="ai-badge">{t('ai.cached')}</span>}
       </div>
 

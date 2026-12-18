@@ -71,4 +71,20 @@ describe('aiService: response normalization and error extraction', () => {
     assert.equal(networkErr.code, 'NETWORK_ERROR');
     assert.equal(networkErr.message, 'Failed to fetch');
   });
+
+  it('extracts 400 BUSINESS_PROFILE_REQUIRED error cleanly for market_strategy', async () => {
+    const profileMissing = await extractAdvisorError({
+      context: new Response(
+        JSON.stringify({
+          error: 'Please complete your business profile before requesting market strategy advice.',
+          code: 'BUSINESS_PROFILE_REQUIRED',
+        }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      ),
+    });
+
+    assert.equal(profileMissing.status, 400);
+    assert.equal(profileMissing.code, 'BUSINESS_PROFILE_REQUIRED');
+    assert.match(profileMissing.message, /business profile/i);
+  });
 });
