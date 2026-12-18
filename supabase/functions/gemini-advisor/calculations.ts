@@ -66,12 +66,83 @@ export interface MenuFinancialSummary {
   }>;
 }
 
+export type OperationModel = 'storefront' | 'delivery' | 'kiosk_mall' | 'hybrid' | 'other';
+export type TargetSegment = 'budget' | 'family' | 'mid_range' | 'premium' | 'other';
+
+export interface BusinessProfileSummary {
+  businessType: string;
+  city: string;
+  country: string;
+  operationModel: OperationModel | null;
+  targetSegment: TargetSegment | null;
+  localNotes: string | null;
+}
+
+const ALLOWED_OPERATION_MODELS = new Set<OperationModel>([
+  'storefront',
+  'delivery',
+  'kiosk_mall',
+  'hybrid',
+  'other',
+]);
+
+const ALLOWED_TARGET_SEGMENTS = new Set<TargetSegment>([
+  'budget',
+  'family',
+  'mid_range',
+  'premium',
+  'other',
+]);
+
 export function sanitizeText(value: unknown, maxLength = 100): string {
   const cleaned = String(value ?? '')
     .replace(/[\u0000-\u001F\u007F]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   return cleaned.slice(0, maxLength);
+}
+
+export function buildBusinessProfileSummary(
+  row: {
+    business_type?: unknown;
+    city?: unknown;
+    country?: unknown;
+    operation_model?: unknown;
+    target_segment?: unknown;
+    local_notes?: unknown;
+  } | null
+): BusinessProfileSummary | null {
+  if (!row) return null;
+
+  const businessType = sanitizeText(row.business_type, 80);
+  const city = sanitizeText(row.city, 80);
+  const country = sanitizeText(row.country, 80);
+
+  if (businessType.length < 2 || city.length < 2 || country.length < 2) {
+    return null;
+  }
+
+  const rawOp = typeof row.operation_model === 'string' ? row.operation_model.trim() : '';
+  const operationModel = ALLOWED_OPERATION_MODELS.has(rawOp as OperationModel)
+    ? (rawOp as OperationModel)
+    : null;
+
+  const rawSeg = typeof row.target_segment === 'string' ? row.target_segment.trim() : '';
+  const targetSegment = ALLOWED_TARGET_SEGMENTS.has(rawSeg as TargetSegment)
+    ? (rawSeg as TargetSegment)
+    : null;
+
+  const cleanedNotes = sanitizeText(row.local_notes, 300);
+  const localNotes = cleanedNotes ? cleanedNotes : null;
+
+  return {
+    businessType,
+    city,
+    country,
+    operationModel,
+    targetSegment,
+    localNotes,
+  };
 }
 
 export function getSafeExchangeRate(exchangeRate: unknown): number {

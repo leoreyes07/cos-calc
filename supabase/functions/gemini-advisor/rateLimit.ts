@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CurrencyCode } from './calculations.ts';
 
-export type AdvisorAction = 'analyze_dish' | 'menu_summary';
+export type AdvisorAction = 'analyze_dish' | 'menu_summary' | 'market_strategy';
 export type AdvisorLanguage = 'en' | 'es';
 
 export const MAX_REQUESTS_PER_MINUTE = 5;

@@ -2,9 +2,11 @@ import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from '@supabase/supabase-js';
 import { evaluateCors } from './cors.ts';
 import {
+  buildBusinessProfileSummary,
   buildDishFinancialSummary,
   buildMenuFinancialSummary,
   DEFAULT_EXCHANGE_RATE,
+  type BusinessProfileSummary,
   type CurrencyCode,
   type DishRecord,
   type IngredientRecord,
@@ -121,9 +123,9 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = body.action;
-  if (action !== 'analyze_dish' && action !== 'menu_summary') {
+  if (action !== 'analyze_dish' && action !== 'menu_summary' && action !== 'market_strategy') {
     return jsonResponse(
-      { error: 'Invalid action. Supported: analyze_dish, menu_summary' },
+      { error: 'Invalid action. Supported: analyze_dish, menu_summary, market_strategy' },
       400,
       corsHeaders
     );
@@ -168,9 +170,32 @@ Deno.serve(async (req: Request) => {
             .select('id, name, sale_price, created_at, dish_items(ingredient_id, quantity)')
             .order('created_at', { ascending: false });
 
-    const [ingredientsResult, dishesResult] = await Promise.all([ingredientsQuery, dishesQuery]);
+    const profileQuery = supabase
+      .from('business_profiles')
+      .select('business_type, city, country, operation_model, target_segment, local_notes')
+      .maybeSingle();
+
+    const [ingredientsResult, dishesResult, profileResult] = await Promise.all([
+      ingredientsQuery,
+      dishesQuery,
+      profileQuery,
+    ]);
     if (ingredientsResult.error) throw ingredientsResult.error;
     if (dishesResult.error) throw dishesResult.error;
+    if (profileResult.error) throw profileResult.error;
+
+    const businessProfile = buildBusinessProfileSummary(profileResult.data);
+
+    if (action === 'market_strategy' && !businessProfile) {
+      return jsonResponse(
+        {
+          error: 'Please complete your business profile before requesting market strategy advice.',
+          code: 'BUSINESS_PROFILE_REQUIRED',
+        },
+        400,
+        corsHeaders
+      );
+    }
 
     const ingredients: IngredientRecord[] = (ingredientsResult.data ?? []).map((row) => ({
       id: row.id,
@@ -210,21 +235,48 @@ Deno.serve(async (req: Request) => {
       }));
 
       if (dishes.length === 0) {
-        return jsonResponse({ error: 'No dishes available to summarize' }, 400, corsHeaders);
+        return jsonResponse(
+          {
+            error:
+              action === 'market_strategy'
+                ? 'No dishes available for market strategy analysis'
+                : 'No dishes available to summarize',
+          },
+          400,
+          corsHeaders
+        );
       }
 
       financials = buildMenuFinancialSummary(dishes, ingredients, currency, DEFAULT_EXCHANGE_RATE);
     }
 
+    const businessContext: BusinessProfileSummary | { businessType: string } | null =
+      action === 'market_strategy'
+        ? businessProfile
+        : businessProfile
+          ? { businessType: businessProfile.businessType }
+          : null;
+
     const configuredModel = getConfiguredGeminiModel();
-    const contextHash = await sha256Hex({
-      version: 1,
-      action,
-      language,
-      currency,
-      model: configuredModel,
-      financials,
-    });
+    const hashInput = businessContext
+      ? {
+          version: 1,
+          action,
+          language,
+          currency,
+          model: configuredModel,
+          financials,
+          businessContext,
+        }
+      : {
+          version: 1,
+          action,
+          language,
+          currency,
+          model: configuredModel,
+          financials,
+        };
+    const contextHash = await sha256Hex(hashInput);
 
     const cached = await getCachedAdvice(supabase, {
       action: action as AdvisorAction,
@@ -274,6 +326,7 @@ Deno.serve(async (req: Request) => {
       action: action as AdvisorAction,
       language,
       financials,
+      businessContext,
     });
 
     await Promise.all([
