@@ -7,6 +7,7 @@ import {
 } from './salesParser.js';
 
 export const WEEKDAY_CODES = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+export const MAX_SALES_MONTHS = 6;
 
 const WEEKDAY_SET = new Set(WEEKDAY_CODES);
 const BUSINESS_DAY_SET = new Set(['mon', 'tue', 'wed', 'thu', 'fri']);
@@ -295,6 +296,380 @@ export function toSalesSummaryDbPayload(userId, summary) {
     source_format:
       typeof summary.sourceFormat === 'string' && SUPPORTED_FORMAT_SET.has(summary.sourceFormat)
         ? summary.sourceFormat
+        : null,
+  };
+}
+
+export function extractMonthlySnapshots({
+  rows,
+  headerRowIndex = 0,
+  columnMapping,
+  productToDishMap = {},
+  dishes = [],
+  sourceFormat = null,
+}) {
+  if (!Array.isArray(rows) || !columnMapping) {
+    throw new Error('INVALID_SALES_DATA');
+  }
+
+  const { dateIndex = -1, productIndex = -1, quantityIndex = -1, totalIndex = -1 } = columnMapping;
+  if (dateIndex < 0 || productIndex < 0) {
+    throw new Error('MISSING_REQUIRED_COLUMNS');
+  }
+
+  const dishById = new Map(
+    (dishes || []).filter((d) => d && d.id).map((d) => [d.id, sanitizeProductName(d.name)])
+  );
+
+  const monthGroups = new Map();
+  const globalProductKeys = new Set();
+  const mappedDishIds = new Set();
+  let parsedRows = 0;
+  let skippedRows = 0;
+
+  for (let i = headerRowIndex + 1; i < rows.length; i += 1) {
+    const row = rows[i];
+    if (!Array.isArray(row) || row.every((cell) => String(cell ?? '').trim() === '')) {
+      continue;
+    }
+
+    const parsedDate = parseFlexibleDate(row[dateIndex]);
+    const displayProduct = sanitizeProductName(row[productIndex]);
+    const productKey = normalizeLookupText(displayProduct);
+    const parsedQty = quantityIndex >= 0 ? parseFlexibleNumber(row[quantityIndex]) : 1;
+
+    if (!parsedDate || !productKey || parsedQty === null || parsedQty <= 0) {
+      skippedRows += 1;
+      continue;
+    }
+
+    const parsedTotal = totalIndex >= 0 ? parseFlexibleNumber(row[totalIndex]) : null;
+    const validTotal = parsedTotal !== null && parsedTotal > 0 ? parsedTotal : 0;
+
+    parsedRows += 1;
+
+    let group = monthGroups.get(parsedDate.month);
+    if (!group) {
+      group = {
+        month: parsedDate.month,
+        minDate: parsedDate.isoDate,
+        maxDate: parsedDate.isoDate,
+        distinctDates: new Set(),
+        totalVolume: 0,
+        totalRevenue: 0,
+        hasAnyRevenue: false,
+        dayVolumes: Object.fromEntries(WEEKDAY_CODES.map((code) => [code, 0])),
+        productBuckets: new Map(),
+      };
+      monthGroups.set(parsedDate.month, group);
+    }
+
+    if (parsedDate.isoDate < group.minDate) group.minDate = parsedDate.isoDate;
+    if (parsedDate.isoDate > group.maxDate) group.maxDate = parsedDate.isoDate;
+    group.distinctDates.add(parsedDate.isoDate);
+    group.totalVolume += parsedQty;
+    if (validTotal > 0) {
+      group.hasAnyRevenue = true;
+      group.totalRevenue += validTotal;
+    }
+    group.dayVolumes[parsedDate.dayOfWeek] += parsedQty;
+
+    const mappedDishId = Object.hasOwn(productToDishMap, productKey)
+      ? productToDishMap[productKey]
+      : null;
+    const validDishId = mappedDishId && dishById.has(mappedDishId) ? mappedDishId : null;
+    const bucketKey = validDishId ? `dish:${validDishId}` : `raw:${productKey}`;
+    const bucketName = validDishId ? dishById.get(validDishId) : displayProduct;
+
+    globalProductKeys.add(bucketKey);
+    if (validDishId) mappedDishIds.add(validDishId);
+
+    const existing = group.productBuckets.get(bucketKey);
+    if (existing) {
+      existing.volume += parsedQty;
+      existing.revenue += validTotal;
+    } else {
+      group.productBuckets.set(bucketKey, {
+        dishId: validDishId,
+        name: bucketName,
+        volume: parsedQty,
+        revenue: validTotal,
+      });
+    }
+  }
+
+  if (parsedRows === 0 || monthGroups.size === 0) {
+    throw new Error('NO_VALID_SALES_ROWS');
+  }
+
+  const safeFormat =
+    typeof sourceFormat === 'string' && SUPPORTED_FORMAT_SET.has(sourceFormat)
+      ? sourceFormat
+      : null;
+
+  const snapshots = Array.from(monthGroups.values())
+    .sort((a, b) => a.month.localeCompare(b.month))
+    .map((group) => {
+      const dayVolumes = {};
+      for (const code of WEEKDAY_CODES) {
+        if (group.dayVolumes[code] > 0) {
+          dayVolumes[code] = roundTo(group.dayVolumes[code], 4);
+        }
+      }
+
+      const productStats = Array.from(group.productBuckets.values())
+        .sort((a, b) => b.volume - a.volume || a.name.localeCompare(b.name))
+        .slice(0, 100)
+        .map((bucket) => ({
+          dishId: bucket.dishId,
+          name: bucket.name,
+          volume: roundTo(bucket.volume, 4),
+          revenue: group.hasAnyRevenue ? roundTo(bucket.revenue, 4) : null,
+        }));
+
+      return {
+        month: group.month,
+        periodStart: group.minDate,
+        periodEnd: group.maxDate,
+        daysCovered: Math.min(31, Math.max(1, group.distinctDates.size)),
+        totalVolume: roundTo(group.totalVolume, 4),
+        totalRevenue: group.hasAnyRevenue ? roundTo(group.totalRevenue, 4) : null,
+        dayVolumes,
+        productStats,
+        sourceFormat: safeFormat,
+      };
+    });
+
+  return {
+    snapshots,
+    stats: {
+      parsedRows,
+      skippedRows,
+      distinctProducts: globalProductKeys.size,
+      mappedProducts: mappedDishIds.size,
+      monthsDetected: snapshots.length,
+    },
+  };
+}
+
+export function mergeMonthlySnapshots(
+  existingSnapshots = [],
+  incomingSnapshots = [],
+  maxMonths = MAX_SALES_MONTHS
+) {
+  const byMonth = new Map();
+  const existingKeys = new Set();
+
+  for (const snap of existingSnapshots || []) {
+    if (snap && snap.month) {
+      byMonth.set(snap.month, snap);
+      existingKeys.add(snap.month);
+    }
+  }
+
+  const addedMonths = [];
+  const replacedMonths = [];
+
+  for (const snap of incomingSnapshots || []) {
+    if (!snap || !snap.month) continue;
+    if (existingKeys.has(snap.month)) {
+      replacedMonths.push(snap.month);
+    } else if (!byMonth.has(snap.month)) {
+      addedMonths.push(snap.month);
+    }
+    byMonth.set(snap.month, snap);
+  }
+
+  if (byMonth.size > maxMonths) {
+    throw new Error('MAX_SALES_MONTHS_EXCEEDED');
+  }
+
+  const merged = Array.from(byMonth.values()).sort((a, b) => a.month.localeCompare(b.month));
+  addedMonths.sort((a, b) => a.localeCompare(b));
+  replacedMonths.sort((a, b) => a.localeCompare(b));
+
+  return { merged, addedMonths, replacedMonths };
+}
+
+export function combineMonthlySnapshots(snapshots = []) {
+  const sorted = (snapshots || [])
+    .filter((s) => s && s.month && Number(s.totalVolume) > 0)
+    .sort((a, b) => a.month.localeCompare(b.month));
+
+  if (sorted.length === 0) {
+    throw new Error('NO_VALID_SALES_ROWS');
+  }
+
+  const dayVolume = new Map(WEEKDAY_CODES.map((code) => [code, 0]));
+  const productBuckets = new Map();
+
+  let minDate = sorted[0].periodStart;
+  let maxDate = sorted[0].periodEnd;
+  let daysCovered = 0;
+  let grandVolume = 0;
+  let grandRevenue = 0;
+  let allMonthsHaveRevenue = true;
+  let weekdayVolume = 0;
+  let unmappedVolume = 0;
+
+  for (const snap of sorted) {
+    if (snap.periodStart < minDate) minDate = snap.periodStart;
+    if (snap.periodEnd > maxDate) maxDate = snap.periodEnd;
+    daysCovered += Math.max(1, Math.round(Number(snap.daysCovered) || 1));
+
+    const vol = Number(snap.totalVolume) || 0;
+    grandVolume += vol;
+
+    const rev = snap.totalRevenue !== null && snap.totalRevenue !== undefined ? Number(snap.totalRevenue) : null;
+    if (rev !== null && Number.isFinite(rev) && rev > 0) {
+      grandRevenue += rev;
+    } else {
+      allMonthsHaveRevenue = false;
+    }
+
+    const snapDays = snap.dayVolumes && typeof snap.dayVolumes === 'object' ? snap.dayVolumes : {};
+    for (const code of WEEKDAY_CODES) {
+      const dVol = Number(snapDays[code]) || 0;
+      if (dVol > 0) {
+        dayVolume.set(code, (dayVolume.get(code) || 0) + dVol);
+        if (BUSINESS_DAY_SET.has(code)) {
+          weekdayVolume += dVol;
+        }
+      }
+    }
+
+    for (const item of Array.isArray(snap.productStats) ? snap.productStats : []) {
+      const pVol = Number(item.volume) || 0;
+      if (pVol <= 0) continue;
+      const pRev = item.revenue !== null && item.revenue !== undefined ? Number(item.revenue) || 0 : 0;
+      const validDishId = typeof item.dishId === 'string' && item.dishId.trim() ? item.dishId.trim() : null;
+      const displayName = sanitizeProductName(item.name);
+      if (!displayName) continue;
+
+      const bucketKey = validDishId
+        ? `dish:${validDishId}`
+        : `raw:${normalizeLookupText(displayName)}`;
+
+      if (!validDishId) {
+        unmappedVolume += pVol;
+      }
+
+      const existing = productBuckets.get(bucketKey);
+      if (existing) {
+        existing.volume += pVol;
+        existing.revenue += pRev;
+      } else {
+        productBuckets.set(bucketKey, {
+          dishId: validDishId,
+          name: displayName,
+          volume: pVol,
+          revenue: pRev,
+        });
+      }
+    }
+  }
+
+  const totalDayVol = Array.from(dayVolume.values()).reduce((sum, v) => sum + v, 0);
+  const weekBase = totalDayVol > 0 ? totalDayVol : grandVolume;
+  const weekdaySharePct = weekBase > 0 ? roundTo((weekdayVolume / weekBase) * 100, 2) : 0;
+  const weekendSharePct = roundTo(100 - weekdaySharePct, 2);
+
+  const peakDays = Array.from(dayVolume.entries())
+    .filter(([, vol]) => vol > 0)
+    .sort((a, b) => b[1] - a[1] || WEEKDAY_CODES.indexOf(a[0]) - WEEKDAY_CODES.indexOf(b[0]))
+    .slice(0, 2)
+    .map(([code]) => code);
+
+  const monthlyTrend = sorted.slice(-24).map((snap, idx, arr) => {
+    const vol = Number(snap.totalVolume) || 0;
+    const sharePct = roundTo((vol / grandVolume) * 100, 2);
+    let momChangePct = null;
+    if (idx > 0) {
+      const prevVol = Number(arr[idx - 1].totalVolume) || 0;
+      if (prevVol > 0) {
+        momChangePct = roundTo(((vol - prevVol) / prevVol) * 100, 1);
+      }
+    }
+    return { month: snap.month, sharePct, momChangePct };
+  });
+
+  const productMix = Array.from(productBuckets.values())
+    .sort((a, b) => b.volume - a.volume || a.name.localeCompare(b.name))
+    .slice(0, 50)
+    .map((bucket) => ({
+      dishId: bucket.dishId,
+      name: bucket.name,
+      volumeSharePct: roundTo((bucket.volume / grandVolume) * 100, 2),
+      revenueSharePct:
+        allMonthsHaveRevenue && grandRevenue > 0
+          ? roundTo((bucket.revenue / grandRevenue) * 100, 2)
+          : null,
+    }));
+
+  const unmappedSharePct = roundTo(Math.min(100, (unmappedVolume / grandVolume) * 100), 2);
+  const latestFormat = sorted[sorted.length - 1]?.sourceFormat ?? null;
+
+  return {
+    periodStart: minDate,
+    periodEnd: maxDate,
+    daysCovered: Math.min(3660, Math.max(1, daysCovered)),
+    weekdaySharePct,
+    weekendSharePct,
+    peakDays,
+    monthlyTrend,
+    productMix,
+    unmappedSharePct,
+    sourceFormat:
+      typeof latestFormat === 'string' && SUPPORTED_FORMAT_SET.has(latestFormat)
+        ? latestFormat
+        : null,
+  };
+}
+
+export function mapMonthlySnapshotFromDb(row) {
+  if (!row) return null;
+
+  return {
+    month: row.month,
+    periodStart: row.period_start,
+    periodEnd: row.period_end,
+    daysCovered: Number(row.days_covered),
+    totalVolume: Number(row.total_volume),
+    totalRevenue: row.total_revenue !== null && row.total_revenue !== undefined ? Number(row.total_revenue) : null,
+    dayVolumes: row.day_volumes && typeof row.day_volumes === 'object' ? row.day_volumes : {},
+    productStats: Array.isArray(row.product_stats) ? row.product_stats : [],
+    sourceFormat: row.source_format ?? null,
+    updatedAt: row.updated_at ?? null,
+  };
+}
+
+export function toMonthlySnapshotDbPayload(userId, snapshot) {
+  const safeDayVolumes = {};
+  if (snapshot.dayVolumes && typeof snapshot.dayVolumes === 'object') {
+    for (const code of WEEKDAY_CODES) {
+      const val = Number(snapshot.dayVolumes[code]);
+      if (Number.isFinite(val) && val > 0) {
+        safeDayVolumes[code] = roundTo(val, 4);
+      }
+    }
+  }
+
+  return {
+    user_id: userId,
+    month: snapshot.month,
+    period_start: snapshot.periodStart,
+    period_end: snapshot.periodEnd,
+    days_covered: Math.min(31, Math.max(1, Math.round(Number(snapshot.daysCovered) || 1))),
+    total_volume: roundTo(Math.max(0.0001, Number(snapshot.totalVolume) || 0), 4),
+    total_revenue:
+      snapshot.totalRevenue !== null && snapshot.totalRevenue !== undefined
+        ? roundTo(Math.max(0, Number(snapshot.totalRevenue) || 0), 4)
+        : null,
+    day_volumes: safeDayVolumes,
+    product_stats: Array.isArray(snapshot.productStats) ? snapshot.productStats.slice(0, 100) : [],
+    source_format:
+      typeof snapshot.sourceFormat === 'string' && SUPPORTED_FORMAT_SET.has(snapshot.sourceFormat)
+        ? snapshot.sourceFormat
         : null,
   };
 }

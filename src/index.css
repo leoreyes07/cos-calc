@@ -823,6 +823,10 @@ body {
   font-size: 0.8125rem;
 }
 
+.sales-saved-month-chip {
+  flex-wrap: wrap;
+}
+
 .sales-mix-list {
   display: flex;
   flex-direction: column;

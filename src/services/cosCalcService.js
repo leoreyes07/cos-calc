@@ -6,6 +6,8 @@ import {
 import {
     mapSalesSummaryFromDb,
     toSalesSummaryDbPayload,
+    mapMonthlySnapshotFromDb,
+    toMonthlySnapshotDbPayload,
 } from '../utils/salesAggregator';
 
 function mapIngredientFromDb(row) {
@@ -272,6 +274,52 @@ export async function upsertSalesSummary(userId, summary) {
 export async function deleteSalesSummary(userId) {
     const { error } = await supabase
         .from('sales_summaries')
+        .delete()
+        .eq('user_id', userId);
+
+    if (error) throw error;
+}
+
+export async function fetchMonthlySnapshots() {
+    const { data, error } = await supabase
+        .from('sales_monthly_snapshots')
+        .select(
+            'month, period_start, period_end, days_covered, total_volume, total_revenue, day_volumes, product_stats, source_format, updated_at'
+        )
+        .order('month', { ascending: true });
+
+    if (error) throw error;
+    return (data || []).map(mapMonthlySnapshotFromDb);
+}
+
+export async function upsertMonthlySnapshots(userId, snapshots) {
+    const payloads = snapshots.map((snap) => toMonthlySnapshotDbPayload(userId, snap));
+
+    const { data, error } = await supabase
+        .from('sales_monthly_snapshots')
+        .upsert(payloads, { onConflict: 'user_id,month' })
+        .select(
+            'month, period_start, period_end, days_covered, total_volume, total_revenue, day_volumes, product_stats, source_format, updated_at'
+        )
+        .order('month', { ascending: true });
+
+    if (error) throw error;
+    return (data || []).map(mapMonthlySnapshotFromDb);
+}
+
+export async function deleteMonthlySnapshot(userId, month) {
+    const { error } = await supabase
+        .from('sales_monthly_snapshots')
+        .delete()
+        .eq('user_id', userId)
+        .eq('month', month);
+
+    if (error) throw error;
+}
+
+export async function deleteAllMonthlySnapshots(userId) {
+    const { error } = await supabase
+        .from('sales_monthly_snapshots')
         .delete()
         .eq('user_id', userId);
 

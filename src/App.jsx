@@ -4,6 +4,10 @@ import { useTheme } from './hooks/useTheme';
 import { CURRENCIES, DEFAULT_EXCHANGE_RATE } from './utils/calculations';
 import { supabase } from './lib/supabase';
 import {
+  combineMonthlySnapshots,
+  mergeMonthlySnapshots,
+} from './utils/salesAggregator';
+import {
   fetchIngredients,
   createIngredient,
   updateIngredientInDb,
@@ -18,6 +22,10 @@ import {
   fetchSalesSummary,
   upsertSalesSummary,
   deleteSalesSummary,
+  fetchMonthlySnapshots,
+  upsertMonthlySnapshots,
+  deleteMonthlySnapshot,
+  deleteAllMonthlySnapshots,
 } from './services/cosCalcService';
 import AuthForm from './components/AuthForm';
 import Dashboard from './pages/Dashboard';
@@ -38,6 +46,7 @@ export default function App() {
   const [dishes, setDishes] = useState([]);
   const [businessProfile, setBusinessProfile] = useState(null);
   const [salesSummary, setSalesSummary] = useState(null);
+  const [monthlySnapshots, setMonthlySnapshots] = useState([]);
   const [dataLoading, setDataLoading] = useState(false);
   const [error, setError] = useState('');
   const [currency, setCurrency] = useLocalStorage('cos_calc_currency', 'USD');
@@ -67,6 +76,7 @@ export default function App() {
       setDishes([]);
       setBusinessProfile(null);
       setSalesSummary(null);
+      setMonthlySnapshots([]);
       return;
     }
 
@@ -74,13 +84,20 @@ export default function App() {
     setDataLoading(true);
     setError('');
 
-    Promise.all([fetchIngredients(), fetchDishes(), fetchBusinessProfile(), fetchSalesSummary()])
-      .then(([loadedIngredients, loadedDishes, loadedProfile, loadedSales]) => {
+    Promise.all([
+      fetchIngredients(),
+      fetchDishes(),
+      fetchBusinessProfile(),
+      fetchSalesSummary(),
+      fetchMonthlySnapshots(),
+    ])
+      .then(([loadedIngredients, loadedDishes, loadedProfile, loadedSales, loadedSnapshots]) => {
         if (cancelled) return;
         setIngredients(loadedIngredients);
         setDishes(loadedDishes);
         setBusinessProfile(loadedProfile);
         setSalesSummary(loadedSales);
+        setMonthlySnapshots(loadedSnapshots);
       })
       .catch((err) => {
         if (!cancelled) setError(err.message);
@@ -203,15 +220,50 @@ export default function App() {
     }
   };
 
-  const saveSalesSummary = async (summaryInput) => {
+  const saveSalesImport = async (incomingSnapshots) => {
     if (!session?.user?.id) {
       return { ok: false, error: 'Unauthorized' };
     }
 
     try {
       setError('');
-      const saved = await upsertSalesSummary(session.user.id, summaryInput);
-      setSalesSummary(saved);
+      const { merged } = mergeMonthlySnapshots(monthlySnapshots, incomingSnapshots);
+      await upsertMonthlySnapshots(session.user.id, incomingSnapshots);
+      const consolidated = combineMonthlySnapshots(merged);
+      const savedSummary = await upsertSalesSummary(session.user.id, consolidated);
+      setMonthlySnapshots(merged);
+      setSalesSummary(savedSummary);
+      return { ok: true };
+    } catch (err) {
+      const message =
+        err?.message === 'MAX_SALES_MONTHS_EXCEEDED' ||
+        String(err?.message || '').includes('MAX_SALES_MONTHS_EXCEEDED')
+          ? 'MAX_SALES_MONTHS_EXCEEDED'
+          : err.message;
+      setError(message === 'MAX_SALES_MONTHS_EXCEEDED' ? '' : message);
+      return { ok: false, error: message };
+    }
+  };
+
+  const removeMonthlySalesSnapshot = async (month) => {
+    if (!session?.user?.id) {
+      return { ok: false, error: 'Unauthorized' };
+    }
+
+    try {
+      setError('');
+      await deleteMonthlySnapshot(session.user.id, month);
+      const remaining = monthlySnapshots.filter((snap) => snap.month !== month);
+      setMonthlySnapshots(remaining);
+
+      if (remaining.length === 0) {
+        await deleteSalesSummary(session.user.id);
+        setSalesSummary(null);
+      } else {
+        const consolidated = combineMonthlySnapshots(remaining);
+        const savedSummary = await upsertSalesSummary(session.user.id, consolidated);
+        setSalesSummary(savedSummary);
+      }
       return { ok: true };
     } catch (err) {
       setError(err.message);
@@ -226,7 +278,9 @@ export default function App() {
 
     try {
       setError('');
+      await deleteAllMonthlySnapshots(session.user.id);
       await deleteSalesSummary(session.user.id);
+      setMonthlySnapshots([]);
       setSalesSummary(null);
       return { ok: true };
     } catch (err) {
@@ -361,8 +415,10 @@ export default function App() {
               <Sales
                 dishes={dishes}
                 salesSummary={salesSummary}
-                onSave={saveSalesSummary}
-                onDelete={removeSalesSummary}
+                monthlySnapshots={monthlySnapshots}
+                onSaveSnapshots={saveSalesImport}
+                onDeleteMonth={removeMonthlySalesSnapshot}
+                onDeleteAll={removeSalesSummary}
               />
             )}
           </>

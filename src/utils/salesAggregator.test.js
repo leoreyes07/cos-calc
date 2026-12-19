@@ -1,11 +1,17 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  MAX_SALES_MONTHS,
   extractUniqueProducts,
   suggestDishMatches,
   aggregateSalesSummary,
+  extractMonthlySnapshots,
+  mergeMonthlySnapshots,
+  combineMonthlySnapshots,
   mapSalesSummaryFromDb,
   toSalesSummaryDbPayload,
+  mapMonthlySnapshotFromDb,
+  toMonthlySnapshotDbPayload,
 } from './salesAggregator.js';
 
 const SAMPLE_DISHES = [
@@ -158,5 +164,146 @@ describe('salesAggregator: deterministic percentage and trend aggregation', () =
     assert.deepEqual(mapped.peakDays, ['sat', 'sun']);
     assert.equal(mapped.unmappedSharePct, 100);
     assert.equal(mapSalesSummaryFromDb(null), null);
+  });
+});
+
+describe('salesAggregator: cumulative monthly snapshots (max 6 months)', () => {
+  it('extracts per-month snapshots and combines multiple separate monthly uploads with exact MoM %', () => {
+    const octRows = [
+      ['Fecha', 'Producto', 'Cantidad', 'Total'],
+      ['2026-10-05', 'Small simple cone', '10', '500'], // Mon
+      ['2026-10-10', 'Banana split', '10', '1400'], // Sat
+    ];
+    const novRows = [
+      ['Fecha', 'Producto', 'Cantidad', 'Total'],
+      ['2026-11-07', 'Banana split', '20', '2800'], // Sat
+      ['2026-11-08', 'Agua embotellada', '10', '300'], // Sun
+    ];
+
+    const oct = extractMonthlySnapshots({
+      rows: octRows,
+      headerRowIndex: 0,
+      columnMapping: { dateIndex: 0, productIndex: 1, quantityIndex: 2, totalIndex: 3 },
+      productToDishMap: {
+        'small simple cone': SAMPLE_DISHES[0].id,
+        'banana split': SAMPLE_DISHES[1].id,
+      },
+      dishes: SAMPLE_DISHES,
+      sourceFormat: 'xlsx',
+    });
+
+    const nov = extractMonthlySnapshots({
+      rows: novRows,
+      headerRowIndex: 0,
+      columnMapping: { dateIndex: 0, productIndex: 1, quantityIndex: 2, totalIndex: 3 },
+      productToDishMap: {
+        'banana split': SAMPLE_DISHES[1].id,
+      },
+      dishes: SAMPLE_DISHES,
+      sourceFormat: 'xlsx',
+    });
+
+    assert.equal(oct.snapshots.length, 1);
+    assert.equal(oct.snapshots[0].month, '2026-10');
+    assert.equal(oct.snapshots[0].totalVolume, 20);
+    assert.equal(nov.snapshots[0].month, '2026-11');
+    assert.equal(nov.snapshots[0].totalVolume, 30);
+
+    const { merged, addedMonths, replacedMonths } = mergeMonthlySnapshots(
+      oct.snapshots,
+      nov.snapshots
+    );
+    assert.deepEqual(addedMonths, ['2026-11']);
+    assert.deepEqual(replacedMonths, []);
+
+    const combined = combineMonthlySnapshots(merged);
+    // Grand volume = 50 (Oct 20 = 40%, Nov 30 = 60%, MoM = +50%)
+    // Weekday (Mon 10) = 20%, Weekend (Sat 30 + Sun 10 = 40) = 80%
+    assert.equal(combined.periodStart, '2026-10-05');
+    assert.equal(combined.periodEnd, '2026-11-08');
+    assert.equal(combined.daysCovered, 4);
+    assert.equal(combined.weekdaySharePct, 20);
+    assert.equal(combined.weekendSharePct, 80);
+    assert.deepEqual(combined.peakDays, ['sat', 'mon']);
+    assert.deepEqual(combined.monthlyTrend, [
+      { month: '2026-10', sharePct: 40, momChangePct: null },
+      { month: '2026-11', sharePct: 60, momChangePct: 50 },
+    ]);
+    assert.equal(combined.unmappedSharePct, 20);
+    assert.equal(combined.productMix[0].name, 'Banana split');
+    assert.equal(combined.productMix[0].volumeSharePct, 60);
+    // Revenue total = 500 + 1400 + 2800 + 300 = 5000 -> Banana split = 4200 (84%)
+    assert.equal(combined.productMix[0].revenueSharePct, 84);
+  });
+
+  it('enforces max 6 distinct months while allowing replacement of an existing month', () => {
+    assert.equal(MAX_SALES_MONTHS, 6);
+    const sixMonths = ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'].map(
+      (month) => ({
+        month,
+        periodStart: `${month}-01`,
+        periodEnd: `${month}-28`,
+        daysCovered: 20,
+        totalVolume: 100,
+        totalRevenue: null,
+        dayVolumes: { mon: 50, sat: 50 },
+        productStats: [{ dishId: null, name: 'Cone', volume: 100, revenue: null }],
+        sourceFormat: 'csv',
+      })
+    );
+
+    // Replacing existing 2026-10 when 6 months exist must succeed
+    const replacement = mergeMonthlySnapshots(sixMonths, [{ ...sixMonths[5], totalVolume: 120 }]);
+    assert.equal(replacement.merged.length, 6);
+    assert.deepEqual(replacement.replacedMonths, ['2026-10']);
+    assert.deepEqual(replacement.addedMonths, []);
+
+    // Adding a 7th distinct month must throw MAX_SALES_MONTHS_EXCEEDED
+    assert.throws(
+      () =>
+        mergeMonthlySnapshots(sixMonths, [
+          { ...sixMonths[5], month: '2026-11', periodStart: '2026-11-01', periodEnd: '2026-11-28' },
+        ]),
+      /MAX_SALES_MONTHS_EXCEEDED/
+    );
+  });
+
+  it('omits revenueSharePct when any accumulated month lacks revenue data and round-trips DB payloads', () => {
+    const snaps = [
+      {
+        month: '2026-10',
+        periodStart: '2026-10-01',
+        periodEnd: '2026-10-31',
+        daysCovered: 10,
+        totalVolume: 10,
+        totalRevenue: 500,
+        dayVolumes: { mon: 10 },
+        productStats: [{ dishId: null, name: 'Cone', volume: 10, revenue: 500 }],
+        sourceFormat: 'xlsx',
+      },
+      {
+        month: '2026-11',
+        periodStart: '2026-11-01',
+        periodEnd: '2026-11-30',
+        daysCovered: 10,
+        totalVolume: 10,
+        totalRevenue: null,
+        dayVolumes: { sat: 10 },
+        productStats: [{ dishId: null, name: 'Cone', volume: 10, revenue: null }],
+        sourceFormat: 'csv',
+      },
+    ];
+
+    const combined = combineMonthlySnapshots(snaps);
+    assert.equal(combined.productMix[0].revenueSharePct, null);
+
+    const dbRow = toMonthlySnapshotDbPayload('user-1', snaps[0]);
+    assert.equal(dbRow.user_id, 'user-1');
+    assert.equal(dbRow.month, '2026-10');
+    const restored = mapMonthlySnapshotFromDb(dbRow);
+    assert.equal(restored.month, '2026-10');
+    assert.equal(restored.totalVolume, 10);
+    assert.equal(restored.totalRevenue, 500);
+    assert.equal(mapMonthlySnapshotFromDb(null), null);
   });
 });

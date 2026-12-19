@@ -6,8 +6,11 @@ import {
   suggestColumnMapping,
 } from '../utils/salesParser';
 import {
-  aggregateSalesSummary,
+  MAX_SALES_MONTHS,
+  combineMonthlySnapshots,
+  extractMonthlySnapshots,
   extractUniqueProducts,
+  mergeMonthlySnapshots,
   suggestDishMatches,
 } from '../utils/salesAggregator';
 import { useTranslation } from '../i18n/LanguageContext';
@@ -124,7 +127,14 @@ function SalesSummaryView({ summary, title, actions = null }) {
   );
 }
 
-export default function Sales({ dishes, salesSummary, onSave, onDelete }) {
+export default function Sales({
+  dishes,
+  salesSummary,
+  monthlySnapshots = [],
+  onSaveSnapshots,
+  onDeleteMonth,
+  onDeleteAll,
+}) {
   const { language, t } = useTranslation();
   const fileInputRef = useRef(null);
 
@@ -143,6 +153,8 @@ export default function Sales({ dishes, salesSummary, onSave, onDelete }) {
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmMonthDelete, setConfirmMonthDelete] = useState('');
+  const [deletingMonth, setDeletingMonth] = useState('');
 
   const activeSheet = parsedFile?.sheets?.[selectedSheetIndex] || null;
   const activeRows = activeSheet?.rows || [];
@@ -239,7 +251,7 @@ export default function Sales({ dishes, salesSummary, onSave, onDelete }) {
     }
 
     try {
-      const aggregated = aggregateSalesSummary({
+      const extracted = extractMonthlySnapshots({
         rows: activeRows,
         headerRowIndex,
         columnMapping,
@@ -247,10 +259,32 @@ export default function Sales({ dishes, salesSummary, onSave, onDelete }) {
         dishes,
         sourceFormat: parsedFile.format,
       });
-      return { data: aggregated, error: '' };
+
+      const { merged, addedMonths, replacedMonths } = mergeMonthlySnapshots(
+        monthlySnapshots,
+        extracted.snapshots,
+        MAX_SALES_MONTHS
+      );
+
+      const consolidated = combineMonthlySnapshots(merged);
+
+      return {
+        data: {
+          incomingSnapshots: extracted.snapshots,
+          summary: consolidated,
+          stats: extracted.stats,
+          mergedCount: merged.length,
+          addedMonths,
+          replacedMonths,
+        },
+        error: '',
+      };
     } catch (err) {
       if (err?.message === 'NO_VALID_SALES_ROWS') {
         return { data: null, error: t('sales.errorNoValidRows') };
+      }
+      if (err?.message === 'MAX_SALES_MONTHS_EXCEEDED') {
+        return { data: null, error: t('sales.errorMaxMonths', { max: MAX_SALES_MONTHS }) };
       }
       return { data: null, error: t('sales.errorParseFailed') };
     }
@@ -262,6 +296,7 @@ export default function Sales({ dishes, salesSummary, onSave, onDelete }) {
     columnMapping,
     productToDishMap,
     dishes,
+    monthlySnapshots,
     t,
   ]);
 
@@ -274,21 +309,42 @@ export default function Sales({ dishes, salesSummary, onSave, onDelete }) {
   };
 
   const handleSaveSummary = async () => {
-    if (!previewResult.data?.summary || saving) return;
+    if (!previewResult.data?.incomingSnapshots || saving) return;
     setSaving(true);
     setParseError('');
     setStatusMessage('');
 
     try {
-      const res = await onSave(previewResult.data.summary);
+      const res = await onSaveSnapshots(previewResult.data.incomingSnapshots);
       if (res?.ok) {
         handleResetDraft();
         setStatusMessage(t('sales.saveSuccess'));
+      } else if (res?.error === 'MAX_SALES_MONTHS_EXCEEDED') {
+        setParseError(t('sales.errorMaxMonths', { max: MAX_SALES_MONTHS }));
       } else {
         setParseError(res?.error || t('sales.saveError'));
       }
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleConfirmDeleteMonth = async (month) => {
+    if (deletingMonth) return;
+    setDeletingMonth(month);
+    setParseError('');
+    setStatusMessage('');
+
+    try {
+      const res = await onDeleteMonth(month);
+      if (res?.ok) {
+        setConfirmMonthDelete('');
+        setStatusMessage(t('sales.deleteMonthSuccess', { month }));
+      } else {
+        setParseError(res?.error || t('sales.deleteError'));
+      }
+    } finally {
+      setDeletingMonth('');
     }
   };
 
@@ -298,7 +354,7 @@ export default function Sales({ dishes, salesSummary, onSave, onDelete }) {
     setStatusMessage('');
 
     try {
-      const res = await onDelete();
+      const res = await onDeleteAll();
       if (res?.ok) {
         setConfirmDelete(false);
         setStatusMessage(t('sales.deleteSuccess'));
@@ -336,6 +392,70 @@ export default function Sales({ dishes, salesSummary, onSave, onDelete }) {
       {statusMessage && (
         <div className="card sales-status-banner" role="status">
           <p className="profit-positive">{statusMessage}</p>
+        </div>
+      )}
+
+      {monthlySnapshots.length > 0 && (
+        <div className="card stack-sm sales-summary-card">
+          <div className="row-between sales-card-header">
+            <div>
+              <h3 className="section-title" style={{ marginBottom: 0 }}>
+                {t('sales.loadedMonthsTitle', {
+                  count: monthlySnapshots.length,
+                  max: MAX_SALES_MONTHS,
+                })}
+              </h3>
+              <p className="sales-meta-text">{t('sales.loadedMonthsHint')}</p>
+            </div>
+          </div>
+
+          <div className="sales-months-grid">
+            {monthlySnapshots.map((snap) => (
+              <div key={snap.month} className="sales-month-chip sales-saved-month-chip">
+                <span className="font-medium">{snap.month}</span>
+                <span className="sale-meta-label">
+                  {t('sales.monthDaysShort', { days: snap.daysCovered })}
+                </span>
+                {snap.sourceFormat && (
+                  <span className="sales-recipe-badge">{snap.sourceFormat.toUpperCase()}</span>
+                )}
+                {confirmMonthDelete === snap.month ? (
+                  <span className="row-actions">
+                    <button
+                      type="button"
+                      onClick={() => handleConfirmDeleteMonth(snap.month)}
+                      className="btn-danger-link"
+                      disabled={deletingMonth === snap.month}
+                    >
+                      {deletingMonth === snap.month ? t('sales.deleting') : t('sales.confirmDelete')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmMonthDelete('')}
+                      className="btn-link sale-action-btn"
+                      disabled={deletingMonth === snap.month}
+                    >
+                      {t('common.cancel')}
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmMonthDelete(snap.month)}
+                    className="btn-danger-link"
+                  >
+                    {t('common.remove')}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {salesSummary && monthlySnapshots.length === 0 && (
+        <div className="card sales-summary-card">
+          <p className="sales-meta-text">{t('sales.legacySummaryNotice', { max: MAX_SALES_MONTHS })}</p>
         </div>
       )}
 
@@ -380,7 +500,12 @@ export default function Sales({ dishes, salesSummary, onSave, onDelete }) {
         <div className="row-between sales-card-header">
           <div>
             <h2 className="section-title" style={{ marginBottom: 0 }}>
-              {salesSummary ? t('sales.replaceTitle') : t('sales.importTitle')}
+              {monthlySnapshots.length > 0
+                ? t('sales.addMonthTitle', {
+                    count: monthlySnapshots.length,
+                    max: MAX_SALES_MONTHS,
+                  })
+                : t('sales.importTitle')}
             </h2>
             <p className="sales-meta-text">{t('sales.importSubtitle')}</p>
           </div>
@@ -579,6 +704,21 @@ export default function Sales({ dishes, salesSummary, onSave, onDelete }) {
                     skipped: previewResult.data.stats.skippedRows,
                     mapped: previewResult.data.stats.mappedProducts,
                     total: previewResult.data.stats.distinctProducts,
+                  })}
+                </p>
+
+                <p className="business-profile-hint">
+                  {t('sales.accumulationSummary', {
+                    count: previewResult.data.mergedCount,
+                    max: MAX_SALES_MONTHS,
+                    added:
+                      previewResult.data.addedMonths.length > 0
+                        ? previewResult.data.addedMonths.join(', ')
+                        : '-',
+                    replaced:
+                      previewResult.data.replacedMonths.length > 0
+                        ? previewResult.data.replacedMonths.join(', ')
+                        : '-',
                   })}
                 </p>
 
