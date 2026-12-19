@@ -15,11 +15,15 @@ import {
   deleteDishFromDb,
   fetchBusinessProfile,
   upsertBusinessProfile,
+  fetchSalesSummary,
+  upsertSalesSummary,
+  deleteSalesSummary,
 } from './services/cosCalcService';
 import AuthForm from './components/AuthForm';
 import Dashboard from './pages/Dashboard';
 import Ingredients from './pages/Ingredients';
 import Dishes from './pages/Dishes';
+import Sales from './pages/Sales';
 import { useTranslation } from './i18n/LanguageContext';
 import { LANGUAGES } from './i18n/translations';
 
@@ -33,6 +37,7 @@ export default function App() {
   const [ingredients, setIngredients] = useState([]);
   const [dishes, setDishes] = useState([]);
   const [businessProfile, setBusinessProfile] = useState(null);
+  const [salesSummary, setSalesSummary] = useState(null);
   const [dataLoading, setDataLoading] = useState(false);
   const [error, setError] = useState('');
   const [currency, setCurrency] = useLocalStorage('cos_calc_currency', 'USD');
@@ -61,6 +66,7 @@ export default function App() {
       setIngredients([]);
       setDishes([]);
       setBusinessProfile(null);
+      setSalesSummary(null);
       return;
     }
 
@@ -68,12 +74,13 @@ export default function App() {
     setDataLoading(true);
     setError('');
 
-    Promise.all([fetchIngredients(), fetchDishes(), fetchBusinessProfile()])
-      .then(([loadedIngredients, loadedDishes, loadedProfile]) => {
+    Promise.all([fetchIngredients(), fetchDishes(), fetchBusinessProfile(), fetchSalesSummary()])
+      .then(([loadedIngredients, loadedDishes, loadedProfile, loadedSales]) => {
         if (cancelled) return;
         setIngredients(loadedIngredients);
         setDishes(loadedDishes);
         setBusinessProfile(loadedProfile);
+        setSalesSummary(loadedSales);
       })
       .catch((err) => {
         if (!cancelled) setError(err.message);
@@ -196,6 +203,38 @@ export default function App() {
     }
   };
 
+  const saveSalesSummary = async (summaryInput) => {
+    if (!session?.user?.id) {
+      return { ok: false, error: 'Unauthorized' };
+    }
+
+    try {
+      setError('');
+      const saved = await upsertSalesSummary(session.user.id, summaryInput);
+      setSalesSummary(saved);
+      return { ok: true };
+    } catch (err) {
+      setError(err.message);
+      return { ok: false, error: err.message };
+    }
+  };
+
+  const removeSalesSummary = async () => {
+    if (!session?.user?.id) {
+      return { ok: false, error: 'Unauthorized' };
+    }
+
+    try {
+      setError('');
+      await deleteSalesSummary(session.user.id);
+      setSalesSummary(null);
+      return { ok: true };
+    } catch (err) {
+      setError(err.message);
+      return { ok: false, error: err.message };
+    }
+  };
+
   if (authLoading) {
     return (
       <div className="main-content">
@@ -212,6 +251,7 @@ export default function App() {
     { id: 'dashboard', label: t('nav.dashboard') },
     { id: 'ingredients', label: t('nav.ingredients') },
     { id: 'dishes', label: t('nav.dishes') },
+    { id: 'sales', label: t('nav.sales') },
   ];
 
   return (
@@ -288,6 +328,7 @@ export default function App() {
                 ingredients={ingredients}
                 dishes={dishes}
                 businessProfile={businessProfile}
+                hasSalesSummary={Boolean(salesSummary)}
                 onSaveBusinessProfile={saveBusinessProfile}
                 onUpdateSalePrice={updateDishSalePrice}
                 currency={activeCurrency}
@@ -314,6 +355,14 @@ export default function App() {
                 onDelete={deleteDish}
                 currency={activeCurrency}
                 exchangeRate={exchangeRate}
+              />
+            )}
+            {activeTab === 'sales' && (
+              <Sales
+                dishes={dishes}
+                salesSummary={salesSummary}
+                onSave={saveSalesSummary}
+                onDelete={removeSalesSummary}
               />
             )}
           </>

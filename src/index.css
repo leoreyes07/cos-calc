@@ -737,6 +737,163 @@ body {
   color: var(--text-light);
 }
 
+.dashboard-context-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Sales import & trends summary */
+.sales-card-header {
+  flex-wrap: wrap;
+}
+
+.sales-meta-text {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.sales-status-banner {
+  padding: 12px 16px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.sales-upload-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.sales-file-label {
+  position: relative;
+  overflow: hidden;
+}
+
+.sales-file-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.sales-step-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.sales-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.sales-metric-box {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.sales-metric-value {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-top: 4px;
+}
+
+.sales-months-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sales-month-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  font-size: 0.8125rem;
+}
+
+.sales-mix-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sales-mix-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sales-mix-name {
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.sales-mix-pct {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.sales-recipe-badge {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: var(--accent-hover-bg);
+  color: var(--profit-positive);
+  border: 1px solid var(--accent-hover);
+}
+
+.sales-bar-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background-color: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.sales-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--primary);
+}
+
+.sales-product-map-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.sales-product-map-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 8px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+}
+
+.sales-product-source {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
 /* Phones and tablets: horizontal centering for buttons, toolbars, and cards */
 @media (max-width: 1024px) {
   .header-content,
@@ -806,6 +963,28 @@ body {
 
   .dashboard .stack-sm > .ai-panel {
     max-width: 560px;
+    width: 100%;
+    margin-inline: auto;
+  }
+
+  .dashboard-context-badges,
+  .sales-card-header,
+  .sales-upload-row,
+  .sales-months-grid {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .sales-metric-box,
+  .sales-meta-text,
+  .sales-step-title,
+  .sales-status-banner {
+    text-align: center;
+  }
+
+  .sales-summary-card,
+  .sales-import-card {
+    max-width: 640px;
     width: 100%;
     margin-inline: auto;
   }

@@ -3,6 +3,10 @@ import {
     mapBusinessProfileFromDb,
     normalizeBusinessProfileInput,
 } from '../utils/businessProfile';
+import {
+    mapSalesSummaryFromDb,
+    toSalesSummaryDbPayload,
+} from '../utils/salesAggregator';
 
 function mapIngredientFromDb(row) {
     return {
@@ -236,4 +240,40 @@ export async function upsertBusinessProfile(userId, profile) {
 
     if (error) throw error;
     return mapBusinessProfileFromDb(data);
+}
+
+export async function fetchSalesSummary() {
+    const { data, error } = await supabase
+        .from('sales_summaries')
+        .select(
+            'period_start, period_end, days_covered, weekday_share_pct, weekend_share_pct, peak_days, monthly_trend, product_mix, unmapped_share_pct, source_format, updated_at'
+        )
+        .maybeSingle();
+
+    if (error) throw error;
+    return mapSalesSummaryFromDb(data);
+}
+
+export async function upsertSalesSummary(userId, summary) {
+    const payload = toSalesSummaryDbPayload(userId, summary);
+
+    const { data, error } = await supabase
+        .from('sales_summaries')
+        .upsert(payload, { onConflict: 'user_id' })
+        .select(
+            'period_start, period_end, days_covered, weekday_share_pct, weekend_share_pct, peak_days, monthly_trend, product_mix, unmapped_share_pct, source_format, updated_at'
+        )
+        .single();
+
+    if (error) throw error;
+    return mapSalesSummaryFromDb(data);
+}
+
+export async function deleteSalesSummary(userId) {
+    const { error } = await supabase
+        .from('sales_summaries')
+        .delete()
+        .eq('user_id', userId);
+
+    if (error) throw error;
 }

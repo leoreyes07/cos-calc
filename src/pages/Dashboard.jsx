@@ -11,6 +11,7 @@ export default function Dashboard({
   ingredients,
   dishes,
   businessProfile,
+  hasSalesSummary = false,
   onSaveBusinessProfile,
   onUpdateSalePrice,
   currency,
@@ -84,10 +85,17 @@ export default function Dashboard({
           <h2 className="section-title" style={{ marginBottom: 0 }}>
             {t('dashboard.dishesSummary')}
           </h2>
-          {profileComplete && (
-            <span className="business-profile-badge">
-              {businessProfile.businessType} · {businessProfile.city}, {businessProfile.country}
-            </span>
+          {(profileComplete || hasSalesSummary) && (
+            <div className="dashboard-context-badges">
+              {profileComplete && (
+                <span className="business-profile-badge">
+                  {businessProfile.businessType} · {businessProfile.city}, {businessProfile.country}
+                </span>
+              )}
+              {hasSalesSummary && (
+                <span className="ai-badge">{t('sales.activeBadge')}</span>
+              )}
+            </div>
           )}
         </div>
 
