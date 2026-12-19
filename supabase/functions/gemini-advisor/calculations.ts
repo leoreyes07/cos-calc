@@ -78,6 +78,31 @@ export interface BusinessProfileSummary {
   localNotes: string | null;
 }
 
+export interface SalesSummaryContext {
+  periodStart: string;
+  periodEnd: string;
+  daysCovered: number;
+  weekdaySharePct: number;
+  weekendSharePct: number;
+  peakDays: string[];
+  monthlyTrend: Array<{
+    month: string;
+    sharePct: number;
+    momChangePct: number | null;
+  }>;
+  productMix: Array<{
+    name: string;
+    matchedRecipe: boolean;
+    volumeSharePct: number;
+    revenueSharePct: number | null;
+  }>;
+  unmappedSharePct: number;
+}
+
+const VALID_WEEKDAY_CODES = new Set(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const YEAR_MONTH_RE = /^\d{4}-\d{2}$/;
+
 const ALLOWED_OPERATION_MODELS = new Set<OperationModel>([
   'storefront',
   'delivery',
@@ -142,6 +167,110 @@ export function buildBusinessProfileSummary(
     operationModel,
     targetSegment,
     localNotes,
+  };
+}
+
+function clampPct(value: unknown): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return roundTo(Math.min(100, Math.max(0, num)), 2);
+}
+
+export function buildSalesSummaryContext(
+  row: {
+    period_start?: unknown;
+    period_end?: unknown;
+    days_covered?: unknown;
+    weekday_share_pct?: unknown;
+    weekend_share_pct?: unknown;
+    peak_days?: unknown;
+    monthly_trend?: unknown;
+    product_mix?: unknown;
+    unmapped_share_pct?: unknown;
+  } | null
+): SalesSummaryContext | null {
+  if (!row) return null;
+
+  const periodStart = typeof row.period_start === 'string' ? row.period_start.trim() : '';
+  const periodEnd = typeof row.period_end === 'string' ? row.period_end.trim() : '';
+  const daysCovered = Math.round(Number(row.days_covered));
+
+  if (
+    !ISO_DATE_RE.test(periodStart) ||
+    !ISO_DATE_RE.test(periodEnd) ||
+    !Number.isFinite(daysCovered) ||
+    daysCovered < 1
+  ) {
+    return null;
+  }
+
+  const weekdaySharePct = clampPct(row.weekday_share_pct);
+  const weekendSharePct = clampPct(row.weekend_share_pct);
+  const unmappedSharePct = clampPct(row.unmapped_share_pct);
+
+  const peakDays = Array.isArray(row.peak_days)
+    ? Array.from(
+        new Set(
+          row.peak_days.filter(
+            (day): day is string => typeof day === 'string' && VALID_WEEKDAY_CODES.has(day)
+          )
+        )
+      ).slice(0, 7)
+    : [];
+
+  const monthlyTrend = Array.isArray(row.monthly_trend)
+    ? row.monthly_trend
+        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+        .map((item) => {
+          const month = typeof item.month === 'string' ? item.month.trim() : '';
+          if (!YEAR_MONTH_RE.test(month)) return null;
+          const rawMom = item.momChangePct;
+          const momChangePct =
+            rawMom !== null && rawMom !== undefined && Number.isFinite(Number(rawMom))
+              ? roundTo(Number(rawMom), 1)
+              : null;
+          return {
+            month,
+            sharePct: clampPct(item.sharePct),
+            momChangePct,
+          };
+        })
+        .filter((item): item is NonNullable<typeof item> => item !== null)
+        .slice(-24)
+    : [];
+
+  const productMix = Array.isArray(row.product_mix)
+    ? row.product_mix
+        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+        .map((item) => {
+          const name = sanitizeText(item.name, 80);
+          if (!name) return null;
+          const rawRev = item.revenueSharePct;
+          const revenueSharePct =
+            rawRev !== null && rawRev !== undefined && Number.isFinite(Number(rawRev))
+              ? clampPct(rawRev)
+              : null;
+          return {
+            name,
+            matchedRecipe: typeof item.dishId === 'string' && item.dishId.trim().length > 0,
+            volumeSharePct: clampPct(item.volumeSharePct),
+            revenueSharePct,
+          };
+        })
+        .filter((item): item is NonNullable<typeof item> => item !== null)
+        .slice(0, 25)
+    : [];
+
+  return {
+    periodStart,
+    periodEnd,
+    daysCovered: Math.min(3660, daysCovered),
+    weekdaySharePct,
+    weekendSharePct,
+    peakDays,
+    monthlyTrend,
+    productMix,
+    unmappedSharePct,
   };
 }
 

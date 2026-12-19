@@ -5,11 +5,13 @@ import {
   buildBusinessProfileSummary,
   buildDishFinancialSummary,
   buildMenuFinancialSummary,
+  buildSalesSummaryContext,
   DEFAULT_EXCHANGE_RATE,
   type BusinessProfileSummary,
   type CurrencyCode,
   type DishRecord,
   type IngredientRecord,
+  type SalesSummaryContext,
 } from './calculations.ts';
 import {
   checkRateLimit,
@@ -175,16 +177,30 @@ Deno.serve(async (req: Request) => {
       .select('business_type, city, country, operation_model, target_segment, local_notes')
       .maybeSingle();
 
-    const [ingredientsResult, dishesResult, profileResult] = await Promise.all([
+    const salesQuery =
+      action === 'market_strategy'
+        ? supabase
+            .from('sales_summaries')
+            .select(
+              'period_start, period_end, days_covered, weekday_share_pct, weekend_share_pct, peak_days, monthly_trend, product_mix, unmapped_share_pct'
+            )
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null });
+
+    const [ingredientsResult, dishesResult, profileResult, salesResult] = await Promise.all([
       ingredientsQuery,
       dishesQuery,
       profileQuery,
+      salesQuery,
     ]);
     if (ingredientsResult.error) throw ingredientsResult.error;
     if (dishesResult.error) throw dishesResult.error;
     if (profileResult.error) throw profileResult.error;
+    if (salesResult.error) throw salesResult.error;
 
     const businessProfile = buildBusinessProfileSummary(profileResult.data);
+    const salesSummary: SalesSummaryContext | null =
+      action === 'market_strategy' ? buildSalesSummaryContext(salesResult.data) : null;
 
     if (action === 'market_strategy' && !businessProfile) {
       return jsonResponse(
@@ -258,24 +274,20 @@ Deno.serve(async (req: Request) => {
           : null;
 
     const configuredModel = getConfiguredGeminiModel();
-    const hashInput = businessContext
-      ? {
-          version: 1,
-          action,
-          language,
-          currency,
-          model: configuredModel,
-          financials,
-          businessContext,
-        }
-      : {
-          version: 1,
-          action,
-          language,
-          currency,
-          model: configuredModel,
-          financials,
-        };
+    const hashInput: Record<string, unknown> = {
+      version: 1,
+      action,
+      language,
+      currency,
+      model: configuredModel,
+      financials,
+    };
+    if (businessContext) {
+      hashInput.businessContext = businessContext;
+    }
+    if (salesSummary) {
+      hashInput.salesSummary = salesSummary;
+    }
     const contextHash = await sha256Hex(hashInput);
 
     const cached = await getCachedAdvice(supabase, {
@@ -327,6 +339,7 @@ Deno.serve(async (req: Request) => {
       language,
       financials,
       businessContext,
+      salesSummary,
     });
 
     await Promise.all([
