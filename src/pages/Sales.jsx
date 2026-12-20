@@ -432,7 +432,7 @@ export default function Sales({
                     <button
                       type="button"
                       onClick={() => setConfirmMonthDelete('')}
-                      className="btn-link sale-action-btn"
+                      className="btn-link"
                       disabled={deletingMonth === snap.month}
                     >
                       {t('common.cancel')}
@@ -477,7 +477,7 @@ export default function Sales({
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(false)}
-                  className="btn-link sale-action-btn"
+                  className="btn-link"
                   disabled={deleting}
                 >
                   {t('common.cancel')}
@@ -512,7 +512,7 @@ export default function Sales({
           <button
             type="button"
             onClick={handleDownloadTemplate}
-            className="btn ai-btn ai-btn-compact"
+            className="btn btn-secondary btn-sm"
           >
             {t('sales.downloadTemplate')}
           </button>
@@ -538,7 +538,7 @@ export default function Sales({
             <button
               type="button"
               onClick={handleResetDraft}
-              className="btn-link sale-action-btn"
+              className="btn-link"
             >
               {t('common.cancel')}
             </button>
@@ -739,7 +739,7 @@ export default function Sales({
                   <button
                     type="button"
                     onClick={handleResetDraft}
-                    className="btn ai-btn"
+                    className="btn btn-secondary"
                     disabled={saving}
                   >
                     {t('common.cancel')}

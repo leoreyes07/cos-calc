@@ -61,7 +61,7 @@ function SalePriceSection({ dish, totalCost, onUpdateSalePrice, currency, exchan
             autoFocus
           />
           <div className="row-actions">
-            <button type="submit" className="btn-link sale-action-btn">
+            <button type="submit" className="btn-link">
               {t('common.save')}
             </button>
             <button
@@ -88,7 +88,7 @@ function SalePriceSection({ dish, totalCost, onUpdateSalePrice, currency, exchan
               <button
                 type="button"
                 onClick={startEditing}
-                className="btn-link sale-action-btn"
+                className="btn-link"
               >
                 {pricing.hasSalePrice ? t('common.edit') : t('summary.setPrice')}
               </button>
@@ -156,7 +156,7 @@ function DishSummaryCard({
                   <button
                     type="button"
                     onClick={() => onEdit(dish)}
-                    className="btn-link sale-action-btn"
+                    className="btn-link"
                   >
                     {t('common.edit')}
                   </button>

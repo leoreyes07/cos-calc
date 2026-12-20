@@ -92,7 +92,7 @@ export default function IngredientForm({ onSubmit, editing = null, onCancel, cur
           {editing ? t('ingredientForm.update') : t('ingredientForm.save')}
         </button>
         {editing && (
-          <button type="button" onClick={onCancel} className="btn btn-dark">
+          <button type="button" onClick={onCancel} className="btn btn-secondary">
             {t('common.cancel')}
           </button>
         )}

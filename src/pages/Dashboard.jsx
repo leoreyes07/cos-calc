@@ -105,7 +105,7 @@ export default function Dashboard({
           <button
             type="button"
             onClick={toggleProfileEditor}
-            className="btn ai-btn"
+            className="btn btn-secondary"
           >
             {profileComplete
               ? t('businessProfile.editButton')

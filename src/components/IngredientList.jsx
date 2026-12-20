@@ -40,15 +40,18 @@ export default function IngredientList({ ingredients, onEdit, onDelete, currency
                   {formatCurrency(unitCost, currency, exchangeRate, 4)} / {baseUnit}
                 </td>
                 <td className="text-right">
-                  <button onClick={() => onEdit(ing)} className="btn-link">
-                    {t('common.edit')}
-                  </button>
-                  <button
-                    onClick={() => onDelete(ing.id)}
-                    className="btn-danger-link"
-                  >
-                    {t('common.delete')}
-                  </button>
+                  <div className="row-actions table-actions">
+                    <button type="button" onClick={() => onEdit(ing)} className="btn-link">
+                      {t('common.edit')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDelete(ing.id)}
+                      className="btn-danger-link"
+                    >
+                      {t('common.delete')}
+                    </button>
+                  </div>
                 </td>
               </tr>
             );

@@ -167,7 +167,7 @@ export default function DishForm({
           className="input"
         />
 
-        <button type="button" onClick={handleAddItem} className="btn btn-dark">
+        <button type="button" onClick={handleAddItem} className="btn btn-secondary">
           {t('dishForm.addToRecipe')}
         </button>
       </div>
@@ -252,7 +252,7 @@ export default function DishForm({
           {editing ? t('dishForm.update') : t('dishForm.save')}
         </button>
         {editing && (
-          <button type="button" onClick={onCancel} className="btn btn-dark">
+          <button type="button" onClick={onCancel} className="btn btn-secondary">
             {t('common.cancel')}
           </button>
         )}

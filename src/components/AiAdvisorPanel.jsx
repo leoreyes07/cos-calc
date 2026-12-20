@@ -24,7 +24,7 @@ export function AiAdvisorTrigger({
         onClick={handleRequest}
         disabled={loading || disabled}
         aria-busy={loading}
-        className={compact ? 'btn ai-btn ai-btn-compact' : 'btn ai-btn'}
+        className={compact ? 'btn btn-secondary btn-sm' : 'btn btn-secondary'}
       >
         {result && isOpen && !loading ? t('ai.reanalyze') : triggerLabel}
       </button>
@@ -33,7 +33,7 @@ export function AiAdvisorTrigger({
         <button
           type="button"
           onClick={close}
-          className="btn-link sale-action-btn"
+          className="btn-link"
         >
           {t('ai.hide')}
         </button>

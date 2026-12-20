@@ -367,7 +367,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={toggleCurrency}
-                className="currency-toggle"
+                className="btn btn-secondary btn-util"
                 aria-label={t('currency.switch', { label: nextCurrency.label })}
                 title={t('currency.switch', { label: nextCurrency.label })}
               >
@@ -376,7 +376,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={toggleLanguage}
-                className="currency-toggle"
+                className="btn btn-secondary btn-util"
                 aria-label={t('language.switch', { label: nextLanguageLabel })}
                 title={t('language.switch', { label: nextLanguageLabel })}
               >
@@ -385,7 +385,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="currency-toggle"
+                className="btn btn-secondary btn-util"
                 aria-label={themeLabel}
                 title={themeLabel}
               >
@@ -394,7 +394,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="currency-toggle"
+                className="btn btn-secondary btn-util"
                 title={session.user.email}
               >
                 Sign out

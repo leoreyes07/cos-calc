@@ -324,7 +324,7 @@ export default function AiChat({
                     <div className="chat-session-confirm">
                       <button
                         type="button"
-                        className="btn-link btn-link-danger"
+                        className="btn-danger-link"
                         onClick={() => handleDeleteSessionConfirm(sessionItem.id)}
                         disabled={isDeleting || sending}
                       >
@@ -342,7 +342,7 @@ export default function AiChat({
                   ) : (
                     <button
                       type="button"
-                      className="btn-link btn-link-danger chat-session-delete"
+                      className="btn-danger-link chat-session-delete"
                       onClick={() => setConfirmDeleteId(sessionItem.id)}
                       disabled={sending || Boolean(deletingSessionId)}
                       aria-label={t('chat.deleteConversationAria', {
@@ -402,7 +402,7 @@ export default function AiChat({
                   <button
                     key={promptText}
                     type="button"
-                    className="btn ai-btn chat-starter-btn"
+                    className="btn btn-secondary chat-starter-btn"
                     onClick={() => handleUseStarter(promptText)}
                     disabled={sending}
                   >

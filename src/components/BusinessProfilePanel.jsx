@@ -72,7 +72,7 @@ export default function BusinessProfilePanel({
         <button
           type="button"
           onClick={onClose}
-          className="btn-link sale-action-btn"
+          className="btn-link"
         >
           {t('common.cancel')}
         </button>
@@ -183,7 +183,7 @@ export default function BusinessProfilePanel({
         </button>
         <button
           type="button"
-          className="btn ai-btn"
+          className="btn btn-secondary"
           onClick={onClose}
           disabled={saving}
         >
