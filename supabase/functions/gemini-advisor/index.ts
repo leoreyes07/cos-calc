@@ -7,6 +7,7 @@ import {
   buildMenuFinancialSummary,
   buildSalesSummaryContext,
   DEFAULT_EXCHANGE_RATE,
+  sanitizeText,
   type BusinessProfileSummary,
   type CurrencyCode,
   type DishRecord,
@@ -22,14 +23,14 @@ import {
   type AdvisorAction,
   type AdvisorLanguage,
 } from './rateLimit.ts';
-import {
-  generateFinancialAdvice,
-  GeminiProviderError,
-  getConfiguredGeminiModel,
-} from './geminiClient.ts';
+import { getActiveAiProvider } from './providers/registry.ts';
+import { AiProviderError, type ChatTurn } from './providers/types.ts';
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const MAX_CHAT_MESSAGE_LENGTH = 1000;
+const MAX_CHAT_TITLE_LENGTH = 120;
+const CHAT_HISTORY_WINDOW = 10;
 
 function jsonResponse(
   body: unknown,
@@ -65,6 +66,37 @@ function getSupabasePublicKey(): string {
   }
 
   return '';
+}
+
+function deriveSessionTitle(rawTitle: unknown, message: string): string {
+  const explicit = sanitizeText(rawTitle, MAX_CHAT_TITLE_LENGTH);
+  if (explicit) return explicit;
+  const fromMessage = sanitizeText(message, 60);
+  return fromMessage || 'Financial chat';
+}
+
+function mapIngredientRows(rows: Array<Record<string, unknown>> | null): IngredientRecord[] {
+  return (rows ?? []).map((row) => ({
+    id: String(row.id),
+    name: String(row.name ?? ''),
+    purchasePrice: Number(row.purchase_price),
+    purchaseQty: Number(row.purchase_qty),
+    purchaseUnit: String(row.purchase_unit ?? 'u'),
+  }));
+}
+
+function mapDishRows(rows: Array<Record<string, unknown>> | null): DishRecord[] {
+  return (rows ?? []).map((row) => ({
+    id: String(row.id),
+    name: String(row.name ?? ''),
+    salePrice: row.sale_price !== null && row.sale_price !== undefined ? Number(row.sale_price) : null,
+    items: (Array.isArray(row.dish_items) ? row.dish_items : []).map(
+      (item: { ingredient_id: string | null; quantity: number }) => ({
+        ingredientId: item.ingredient_id,
+        quantity: Number(item.quantity),
+      })
+    ),
+  }));
 }
 
 Deno.serve(async (req: Request) => {
@@ -125,9 +157,14 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = body.action;
-  if (action !== 'analyze_dish' && action !== 'menu_summary' && action !== 'market_strategy') {
+  if (
+    action !== 'analyze_dish' &&
+    action !== 'menu_summary' &&
+    action !== 'market_strategy' &&
+    action !== 'chat'
+  ) {
     return jsonResponse(
-      { error: 'Invalid action. Supported: analyze_dish, menu_summary, market_strategy' },
+      { error: 'Invalid action. Supported: analyze_dish, menu_summary, market_strategy, chat' },
       400,
       corsHeaders
     );
@@ -156,6 +193,211 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    const activeProvider = getActiveAiProvider();
+
+    if (action === 'chat') {
+      const rawMessage = typeof body.message === 'string' ? body.message.trim() : '';
+      if (!rawMessage || rawMessage.length > MAX_CHAT_MESSAGE_LENGTH) {
+        return jsonResponse(
+          {
+            error: `Chat message must be between 1 and ${MAX_CHAT_MESSAGE_LENGTH} characters`,
+            code: 'INVALID_CHAT_MESSAGE',
+          },
+          400,
+          corsHeaders
+        );
+      }
+
+      const requestedSessionId =
+        typeof body.sessionId === 'string' && body.sessionId.trim() !== ''
+          ? body.sessionId.trim()
+          : null;
+
+      if (requestedSessionId && !UUID_REGEX.test(requestedSessionId)) {
+        return jsonResponse({ error: 'Invalid sessionId UUID' }, 400, corsHeaders);
+      }
+
+      const rateLimit = await checkRateLimit(supabase);
+      if (!rateLimit.allowed) {
+        return jsonResponse(
+          {
+            error:
+              rateLimit.reason === 'minute_limit'
+                ? 'Too many AI requests per minute. Please wait a moment.'
+                : 'Daily AI request limit reached. Please try again tomorrow.',
+            code: 'RATE_LIMIT_EXCEEDED',
+            retryAfterSeconds: rateLimit.retryAfterSeconds,
+            remainingToday: rateLimit.remainingToday,
+          },
+          429,
+          corsHeaders,
+          { 'Retry-After': String(rateLimit.retryAfterSeconds) }
+        );
+      }
+
+      const sessionQuery = requestedSessionId
+        ? supabase
+            .from('ai_chat_sessions')
+            .select('id, title, updated_at')
+            .eq('id', requestedSessionId)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null });
+
+      const historyQuery = requestedSessionId
+        ? supabase
+            .from('ai_chat_messages')
+            .select('role, content, created_at')
+            .eq('session_id', requestedSessionId)
+            .order('created_at', { ascending: false })
+            .limit(CHAT_HISTORY_WINDOW)
+        : Promise.resolve({ data: [], error: null });
+
+      const [
+        sessionResult,
+        historyResult,
+        ingredientsResult,
+        dishesResult,
+        profileResult,
+        salesResult,
+      ] = await Promise.all([
+        sessionQuery,
+        historyQuery,
+        supabase
+          .from('ingredients')
+          .select('id, name, purchase_price, purchase_qty, purchase_unit'),
+        supabase
+          .from('dishes')
+          .select('id, name, sale_price, created_at, dish_items(ingredient_id, quantity)')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('business_profiles')
+          .select('business_type, city, country, operation_model, target_segment, local_notes')
+          .maybeSingle(),
+        supabase
+          .from('sales_summaries')
+          .select(
+            'period_start, period_end, days_covered, weekday_share_pct, weekend_share_pct, peak_days, monthly_trend, product_mix, unmapped_share_pct'
+          )
+          .maybeSingle(),
+      ]);
+
+      if (sessionResult.error) throw sessionResult.error;
+      if (historyResult.error) throw historyResult.error;
+      if (ingredientsResult.error) throw ingredientsResult.error;
+      if (dishesResult.error) throw dishesResult.error;
+      if (profileResult.error) throw profileResult.error;
+      if (salesResult.error) throw salesResult.error;
+
+      if (requestedSessionId && !sessionResult.data) {
+        return jsonResponse({ error: 'Chat session not found' }, 404, corsHeaders);
+      }
+
+      const ingredients = mapIngredientRows(ingredientsResult.data);
+      const dishes = mapDishRows(dishesResult.data);
+      const financials = buildMenuFinancialSummary(dishes, ingredients, currency, DEFAULT_EXCHANGE_RATE);
+      const businessProfile = buildBusinessProfileSummary(profileResult.data);
+      const salesSummary = buildSalesSummaryContext(salesResult.data);
+
+      const history: ChatTurn[] = (historyResult.data ?? [])
+        .slice()
+        .reverse()
+        .filter(
+          (row): row is { role: 'user' | 'assistant'; content: string } =>
+            (row.role === 'user' || row.role === 'assistant') && typeof row.content === 'string'
+        )
+        .map((row) => ({ role: row.role, content: row.content }));
+
+      const { provider, model, reply } = await activeProvider.generateChatReply({
+        language,
+        history,
+        message: rawMessage,
+        financials,
+        businessProfile,
+        salesSummary,
+      });
+
+      let activeSession = sessionResult.data;
+      if (!activeSession) {
+        const title = deriveSessionTitle(body.sessionTitle, rawMessage);
+        const { data: createdSession, error: createSessionError } = await supabase
+          .from('ai_chat_sessions')
+          .insert({
+            user_id: user.id,
+            title,
+          })
+          .select('id, title, updated_at')
+          .single();
+
+        if (createSessionError) throw createSessionError;
+        activeSession = createdSession;
+      }
+
+      const { data: insertedUserMsg, error: userMsgError } = await supabase
+        .from('ai_chat_messages')
+        .insert({
+          session_id: activeSession.id,
+          user_id: user.id,
+          role: 'user',
+          content: rawMessage,
+        })
+        .select('id, role, content, provider, model, created_at')
+        .single();
+
+      if (userMsgError) throw userMsgError;
+
+      const { data: insertedAssistantMsg, error: assistantMsgError } = await supabase
+        .from('ai_chat_messages')
+        .insert({
+          session_id: activeSession.id,
+          user_id: user.id,
+          role: 'assistant',
+          content: reply,
+          provider,
+          model,
+        })
+        .select('id, role, content, provider, model, created_at')
+        .single();
+
+      if (assistantMsgError) throw assistantMsgError;
+
+      await recordUsage(supabase, {
+        action: 'chat',
+        model,
+        cacheHit: false,
+      });
+
+      return jsonResponse(
+        {
+          provider,
+          model,
+          session: {
+            id: activeSession.id,
+            title: activeSession.title,
+            updatedAt: insertedAssistantMsg.created_at,
+          },
+          userMessage: {
+            id: insertedUserMsg.id,
+            role: insertedUserMsg.role,
+            content: insertedUserMsg.content,
+            provider: insertedUserMsg.provider,
+            model: insertedUserMsg.model,
+            createdAt: insertedUserMsg.created_at,
+          },
+          assistantMessage: {
+            id: insertedAssistantMsg.id,
+            role: insertedAssistantMsg.role,
+            content: insertedAssistantMsg.content,
+            provider: insertedAssistantMsg.provider,
+            model: insertedAssistantMsg.model,
+            createdAt: insertedAssistantMsg.created_at,
+          },
+          remainingToday: Math.max(0, rateLimit.remainingToday - 1),
+        },
+        200,
+        corsHeaders
+      );
+    }
+
     const ingredientsQuery = supabase
       .from('ingredients')
       .select('id, name, purchase_price, purchase_qty, purchase_unit');
@@ -213,13 +455,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const ingredients: IngredientRecord[] = (ingredientsResult.data ?? []).map((row) => ({
-      id: row.id,
-      name: row.name,
-      purchasePrice: Number(row.purchase_price),
-      purchaseQty: Number(row.purchase_qty),
-      purchaseUnit: row.purchase_unit,
-    }));
+    const ingredients = mapIngredientRows(ingredientsResult.data);
 
     let financials;
     if (action === 'analyze_dish') {
@@ -240,15 +476,7 @@ Deno.serve(async (req: Request) => {
 
       financials = buildDishFinancialSummary(dish, ingredients, currency, DEFAULT_EXCHANGE_RATE);
     } else {
-      const dishes: DishRecord[] = (dishesResult.data ?? []).map((row) => ({
-        id: row.id,
-        name: row.name,
-        salePrice: row.sale_price !== null ? Number(row.sale_price) : null,
-        items: (row.dish_items ?? []).map((item: { ingredient_id: string | null; quantity: number }) => ({
-          ingredientId: item.ingredient_id,
-          quantity: Number(item.quantity),
-        })),
-      }));
+      const dishes = mapDishRows(dishesResult.data);
 
       if (dishes.length === 0) {
         return jsonResponse(
@@ -273,7 +501,7 @@ Deno.serve(async (req: Request) => {
           ? { businessType: businessProfile.businessType }
           : null;
 
-    const configuredModel = getConfiguredGeminiModel();
+    const configuredModel = activeProvider.getConfiguredModel();
     const hashInput: Record<string, unknown> = {
       version: 1,
       action,
@@ -282,6 +510,9 @@ Deno.serve(async (req: Request) => {
       model: configuredModel,
       financials,
     };
+    if (activeProvider.id !== 'gemini') {
+      hashInput.provider = activeProvider.id;
+    }
     if (businessContext) {
       hashInput.businessContext = businessContext;
     }
@@ -307,6 +538,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(
         {
           cached: true,
+          provider: activeProvider.id,
           model: cached.model,
           financials,
           advice: cached.response_json,
@@ -334,8 +566,8 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const { model, advice } = await generateFinancialAdvice({
-      action: action as AdvisorAction,
+    const { provider, model, advice } = await activeProvider.generateStructuredAdvice({
+      action: action as Exclude<AdvisorAction, 'chat'>,
       language,
       financials,
       businessContext,
@@ -362,6 +594,7 @@ Deno.serve(async (req: Request) => {
     return jsonResponse(
       {
         cached: false,
+        provider,
         model,
         financials,
         advice,
@@ -371,7 +604,7 @@ Deno.serve(async (req: Request) => {
       corsHeaders
     );
   } catch (err) {
-    if (err instanceof GeminiProviderError) {
+    if (err instanceof AiProviderError) {
       return jsonResponse(
         { error: err.message, code: err.code },
         err.status,
