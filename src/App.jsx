@@ -7,6 +7,7 @@ import {
   combineMonthlySnapshots,
   mergeMonthlySnapshots,
 } from './utils/salesAggregator';
+import { upsertSessionInList } from './utils/chatHelpers';
 import {
   fetchIngredients,
   createIngredient,
@@ -26,12 +27,15 @@ import {
   upsertMonthlySnapshots,
   deleteMonthlySnapshot,
   deleteAllMonthlySnapshots,
+  fetchChatSessions,
+  deleteChatSession,
 } from './services/cosCalcService';
 import AuthForm from './components/AuthForm';
 import Dashboard from './pages/Dashboard';
 import Ingredients from './pages/Ingredients';
 import Dishes from './pages/Dishes';
 import Sales from './pages/Sales';
+import AiChat from './pages/AiChat';
 import { useTranslation } from './i18n/LanguageContext';
 import { LANGUAGES } from './i18n/translations';
 
@@ -47,6 +51,7 @@ export default function App() {
   const [businessProfile, setBusinessProfile] = useState(null);
   const [salesSummary, setSalesSummary] = useState(null);
   const [monthlySnapshots, setMonthlySnapshots] = useState([]);
+  const [chatSessions, setChatSessions] = useState([]);
   const [dataLoading, setDataLoading] = useState(false);
   const [error, setError] = useState('');
   const [currency, setCurrency] = useLocalStorage('cos_calc_currency', 'USD');
@@ -77,6 +82,7 @@ export default function App() {
       setBusinessProfile(null);
       setSalesSummary(null);
       setMonthlySnapshots([]);
+      setChatSessions([]);
       return;
     }
 
@@ -90,15 +96,26 @@ export default function App() {
       fetchBusinessProfile(),
       fetchSalesSummary(),
       fetchMonthlySnapshots(),
+      fetchChatSessions(),
     ])
-      .then(([loadedIngredients, loadedDishes, loadedProfile, loadedSales, loadedSnapshots]) => {
-        if (cancelled) return;
-        setIngredients(loadedIngredients);
-        setDishes(loadedDishes);
-        setBusinessProfile(loadedProfile);
-        setSalesSummary(loadedSales);
-        setMonthlySnapshots(loadedSnapshots);
-      })
+      .then(
+        ([
+          loadedIngredients,
+          loadedDishes,
+          loadedProfile,
+          loadedSales,
+          loadedSnapshots,
+          loadedChatSessions,
+        ]) => {
+          if (cancelled) return;
+          setIngredients(loadedIngredients);
+          setDishes(loadedDishes);
+          setBusinessProfile(loadedProfile);
+          setSalesSummary(loadedSales);
+          setMonthlySnapshots(loadedSnapshots);
+          setChatSessions(loadedChatSessions);
+        }
+      )
       .catch((err) => {
         if (!cancelled) setError(err.message);
       })
@@ -289,6 +306,26 @@ export default function App() {
     }
   };
 
+  const handleChatSessionUpdated = (updatedSession) => {
+    setChatSessions((prev) => upsertSessionInList(prev, updatedSession));
+  };
+
+  const removeChatSession = async (sessionId) => {
+    if (!session?.user?.id) {
+      return { ok: false, error: 'Unauthorized' };
+    }
+
+    try {
+      setError('');
+      await deleteChatSession(sessionId);
+      setChatSessions((prev) => prev.filter((item) => item.id !== sessionId));
+      return { ok: true };
+    } catch (err) {
+      setError(err.message);
+      return { ok: false, error: err.message };
+    }
+  };
+
   if (authLoading) {
     return (
       <div className="main-content">
@@ -306,6 +343,7 @@ export default function App() {
     { id: 'ingredients', label: t('nav.ingredients') },
     { id: 'dishes', label: t('nav.dishes') },
     { id: 'sales', label: t('nav.sales') },
+    { id: 'chat', label: t('nav.chat') },
   ];
 
   return (
@@ -419,6 +457,18 @@ export default function App() {
                 onSaveSnapshots={saveSalesImport}
                 onDeleteMonth={removeMonthlySalesSnapshot}
                 onDeleteAll={removeSalesSummary}
+              />
+            )}
+            {activeTab === 'chat' && (
+              <AiChat
+                dishes={dishes}
+                businessProfile={businessProfile}
+                salesSummary={salesSummary}
+                monthlySnapshots={monthlySnapshots}
+                chatSessions={chatSessions}
+                onSessionUpdated={handleChatSessionUpdated}
+                onDeleteSession={removeChatSession}
+                currency={activeCurrency}
               />
             )}
           </>

@@ -9,6 +9,10 @@ import {
     mapMonthlySnapshotFromDb,
     toMonthlySnapshotDbPayload,
 } from '../utils/salesAggregator';
+import {
+    mapChatSessionFromDb,
+    mapChatMessageFromDb,
+} from '../utils/chatHelpers';
 
 function mapIngredientFromDb(row) {
     return {
@@ -322,6 +326,38 @@ export async function deleteAllMonthlySnapshots(userId) {
         .from('sales_monthly_snapshots')
         .delete()
         .eq('user_id', userId);
+
+    if (error) throw error;
+}
+
+export async function fetchChatSessions() {
+    const { data, error } = await supabase
+        .from('ai_chat_sessions')
+        .select('id, title, created_at, updated_at')
+        .order('updated_at', { ascending: false })
+        .limit(50);
+
+    if (error) throw error;
+    return (data || []).map(mapChatSessionFromDb);
+}
+
+export async function fetchChatMessages(sessionId) {
+    const { data, error } = await supabase
+        .from('ai_chat_messages')
+        .select('id, session_id, role, content, provider, model, created_at')
+        .eq('session_id', sessionId)
+        .order('created_at', { ascending: true })
+        .limit(200);
+
+    if (error) throw error;
+    return (data || []).map(mapChatMessageFromDb);
+}
+
+export async function deleteChatSession(sessionId) {
+    const { error } = await supabase
+        .from('ai_chat_sessions')
+        .delete()
+        .eq('id', sessionId);
 
     if (error) throw error;
 }

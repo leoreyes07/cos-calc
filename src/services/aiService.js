@@ -1,7 +1,8 @@
 import { supabase } from '../lib/supabase';
 import { normalizeAdvisorResponse, extractAdvisorError } from './aiAdvisorParser';
+import { normalizeChatResponse } from '../utils/chatHelpers';
 
-export { normalizeAdvisorResponse, extractAdvisorError };
+export { normalizeAdvisorResponse, extractAdvisorError, normalizeChatResponse };
 
 export class AdvisorRequestError extends Error {
   constructor({ message, status, code, retryAfterSeconds }) {
@@ -47,4 +48,30 @@ export function requestMarketStrategy({ currency, language }) {
     currency,
     language,
   });
+}
+
+export async function sendChatMessage({ sessionId, sessionTitle, message, currency, language }) {
+  const body = {
+    action: 'chat',
+    message,
+    currency,
+    language,
+  };
+
+  if (sessionId) {
+    body.sessionId = sessionId;
+  }
+
+  if (sessionTitle) {
+    body.sessionTitle = sessionTitle;
+  }
+
+  const { data, error } = await supabase.functions.invoke('gemini-advisor', { body });
+
+  if (error) {
+    const details = await extractAdvisorError(error);
+    throw new AdvisorRequestError(details);
+  }
+
+  return normalizeChatResponse(data);
 }
