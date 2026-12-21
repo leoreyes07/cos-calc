@@ -832,6 +832,18 @@ body {
   margin-top: 4px;
 }
 
+.sales-metric-value.highlight {
+  color: var(--primary-hover);
+}
+
+.expenses-card-header {
+  flex-wrap: wrap;
+}
+
+.expense-row-paused {
+  opacity: 0.6;
+}
+
 .sales-months-grid {
   display: flex;
   flex-wrap: wrap;
@@ -1296,10 +1308,22 @@ body {
   }
 
   .sales-summary-card,
-  .sales-import-card {
+  .sales-import-card,
+  .expenses-form-card,
+  .expenses-breakeven-card,
+  .dashboard-breakeven-card {
     max-width: 640px;
     width: 100%;
     margin-inline: auto;
+  }
+
+  .expenses-card-header {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .dashboard-breakeven-card .grid-3 {
+    text-align: center;
   }
 
   .chat-layout {

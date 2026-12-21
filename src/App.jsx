@@ -29,12 +29,18 @@ import {
   deleteAllMonthlySnapshots,
   fetchChatSessions,
   deleteChatSession,
+  fetchFixedExpenses,
+  createFixedExpense,
+  updateFixedExpenseInDb,
+  toggleFixedExpenseActiveInDb,
+  deleteFixedExpenseFromDb,
 } from './services/cosCalcService';
 import AuthForm from './components/AuthForm';
 import Dashboard from './pages/Dashboard';
 import Ingredients from './pages/Ingredients';
 import Dishes from './pages/Dishes';
 import Sales from './pages/Sales';
+import Expenses from './pages/Expenses';
 import AiChat from './pages/AiChat';
 import { useTranslation } from './i18n/LanguageContext';
 import { LANGUAGES } from './i18n/translations';
@@ -51,6 +57,7 @@ export default function App() {
   const [businessProfile, setBusinessProfile] = useState(null);
   const [salesSummary, setSalesSummary] = useState(null);
   const [monthlySnapshots, setMonthlySnapshots] = useState([]);
+  const [fixedExpenses, setFixedExpenses] = useState([]);
   const [chatSessions, setChatSessions] = useState([]);
   const [dataLoading, setDataLoading] = useState(false);
   const [error, setError] = useState('');
@@ -82,6 +89,7 @@ export default function App() {
       setBusinessProfile(null);
       setSalesSummary(null);
       setMonthlySnapshots([]);
+      setFixedExpenses([]);
       setChatSessions([]);
       return;
     }
@@ -96,6 +104,7 @@ export default function App() {
       fetchBusinessProfile(),
       fetchSalesSummary(),
       fetchMonthlySnapshots(),
+      fetchFixedExpenses(),
       fetchChatSessions(),
     ])
       .then(
@@ -105,6 +114,7 @@ export default function App() {
           loadedProfile,
           loadedSales,
           loadedSnapshots,
+          loadedFixedExpenses,
           loadedChatSessions,
         ]) => {
           if (cancelled) return;
@@ -113,6 +123,7 @@ export default function App() {
           setBusinessProfile(loadedProfile);
           setSalesSummary(loadedSales);
           setMonthlySnapshots(loadedSnapshots);
+          setFixedExpenses(loadedFixedExpenses);
           setChatSessions(loadedChatSessions);
         }
       )
@@ -326,6 +337,54 @@ export default function App() {
     }
   };
 
+  const addFixedExpense = async (expenseInput) => {
+    try {
+      setError('');
+      const created = await createFixedExpense(expenseInput);
+      setFixedExpenses((prev) => [created, ...prev]);
+      return { ok: true };
+    } catch (err) {
+      setError(err.message);
+      return { ok: false, error: err.message };
+    }
+  };
+
+  const updateFixedExpense = async (expenseInput) => {
+    try {
+      setError('');
+      const saved = await updateFixedExpenseInDb(expenseInput);
+      setFixedExpenses((prev) => prev.map((item) => (item.id === saved.id ? saved : item)));
+      return { ok: true };
+    } catch (err) {
+      setError(err.message);
+      return { ok: false, error: err.message };
+    }
+  };
+
+  const toggleFixedExpenseActive = async (id, isActive) => {
+    try {
+      setError('');
+      const saved = await toggleFixedExpenseActiveInDb(id, isActive);
+      setFixedExpenses((prev) => prev.map((item) => (item.id === saved.id ? saved : item)));
+      return { ok: true };
+    } catch (err) {
+      setError(err.message);
+      return { ok: false, error: err.message };
+    }
+  };
+
+  const deleteFixedExpense = async (id) => {
+    try {
+      setError('');
+      await deleteFixedExpenseFromDb(id);
+      setFixedExpenses((prev) => prev.filter((item) => item.id !== id));
+      return { ok: true };
+    } catch (err) {
+      setError(err.message);
+      return { ok: false, error: err.message };
+    }
+  };
+
   if (authLoading) {
     return (
       <div className="main-content">
@@ -343,6 +402,7 @@ export default function App() {
     { id: 'ingredients', label: t('nav.ingredients') },
     { id: 'dishes', label: t('nav.dishes') },
     { id: 'sales', label: t('nav.sales') },
+    { id: 'expenses', label: t('nav.expenses') },
     { id: 'chat', label: t('nav.chat') },
   ];
 
@@ -420,7 +480,9 @@ export default function App() {
                 ingredients={ingredients}
                 dishes={dishes}
                 businessProfile={businessProfile}
+                salesSummary={salesSummary}
                 hasSalesSummary={Boolean(salesSummary)}
+                fixedExpenses={fixedExpenses}
                 onSaveBusinessProfile={saveBusinessProfile}
                 onUpdateSalePrice={updateDishSalePrice}
                 currency={activeCurrency}
@@ -457,6 +519,20 @@ export default function App() {
                 onSaveSnapshots={saveSalesImport}
                 onDeleteMonth={removeMonthlySalesSnapshot}
                 onDeleteAll={removeSalesSummary}
+              />
+            )}
+            {activeTab === 'expenses' && (
+              <Expenses
+                expenses={fixedExpenses}
+                dishes={dishes}
+                ingredients={ingredients}
+                salesSummary={salesSummary}
+                onAdd={addFixedExpense}
+                onUpdate={updateFixedExpense}
+                onToggleActive={toggleFixedExpenseActive}
+                onDelete={deleteFixedExpense}
+                currency={activeCurrency}
+                exchangeRate={exchangeRate}
               />
             )}
             {activeTab === 'chat' && (

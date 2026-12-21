@@ -13,6 +13,10 @@ import {
     mapChatSessionFromDb,
     mapChatMessageFromDb,
 } from '../utils/chatHelpers';
+import {
+    mapFixedExpenseFromDb,
+    normalizeFixedExpenseInput,
+} from '../utils/breakEven';
 
 function mapIngredientFromDb(row) {
     return {
@@ -358,6 +362,70 @@ export async function deleteChatSession(sessionId) {
         .from('ai_chat_sessions')
         .delete()
         .eq('id', sessionId);
+
+    if (error) throw error;
+}
+
+export async function fetchFixedExpenses() {
+    const { data, error } = await supabase
+        .from('fixed_expenses')
+        .select('id, name, category, monthly_amount, is_active, created_at, updated_at')
+        .order('created_at', { ascending: false });
+
+    if (error) throw error;
+    return (data || []).map(mapFixedExpenseFromDb);
+}
+
+export async function createFixedExpense(expense) {
+    const { valid, error: validationError, payload } = normalizeFixedExpenseInput(expense);
+    if (!valid) {
+        throw new Error(validationError || 'INVALID_EXPENSE');
+    }
+
+    const { data, error } = await supabase
+        .from('fixed_expenses')
+        .insert(payload)
+        .select('id, name, category, monthly_amount, is_active, created_at, updated_at')
+        .single();
+
+    if (error) throw error;
+    return mapFixedExpenseFromDb(data);
+}
+
+export async function updateFixedExpenseInDb(expense) {
+    const { valid, error: validationError, payload } = normalizeFixedExpenseInput(expense);
+    if (!valid) {
+        throw new Error(validationError || 'INVALID_EXPENSE');
+    }
+
+    const { data, error } = await supabase
+        .from('fixed_expenses')
+        .update(payload)
+        .eq('id', expense.id)
+        .select('id, name, category, monthly_amount, is_active, created_at, updated_at')
+        .single();
+
+    if (error) throw error;
+    return mapFixedExpenseFromDb(data);
+}
+
+export async function toggleFixedExpenseActiveInDb(id, isActive) {
+    const { data, error } = await supabase
+        .from('fixed_expenses')
+        .update({ is_active: Boolean(isActive) })
+        .eq('id', id)
+        .select('id, name, category, monthly_amount, is_active, created_at, updated_at')
+        .single();
+
+    if (error) throw error;
+    return mapFixedExpenseFromDb(data);
+}
+
+export async function deleteFixedExpenseFromDb(id) {
+    const { error } = await supabase
+        .from('fixed_expenses')
+        .delete()
+        .eq('id', id);
 
     if (error) throw error;
 }

@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { calculateDishCost, formatCurrency } from '../utils/calculations';
 import { isBusinessProfileComplete } from '../utils/businessProfile';
+import { calculateBreakEvenAnalysis } from '../utils/breakEven';
 import CostSummary from '../components/CostSummary';
 import { AiAdvisorResult, AiAdvisorTrigger } from '../components/AiAdvisorPanel';
 import BusinessProfilePanel from '../components/BusinessProfilePanel';
@@ -11,7 +12,9 @@ export default function Dashboard({
   ingredients,
   dishes,
   businessProfile,
+  salesSummary = null,
   hasSalesSummary = false,
+  fixedExpenses = [],
   onSaveBusinessProfile,
   onUpdateSalePrice,
   currency,
@@ -27,6 +30,16 @@ export default function Dashboard({
       : 0;
 
   const profileComplete = isBusinessProfileComplete(businessProfile);
+  const breakEven = useMemo(
+    () =>
+      calculateBreakEvenAnalysis({
+        expenses: fixedExpenses,
+        dishes,
+        ingredients,
+        salesSummary,
+      }),
+    [fixedExpenses, dishes, ingredients, salesSummary]
+  );
 
   const menuAdvisor = useAiAdvisor({
     action: 'menu_summary',
@@ -79,6 +92,54 @@ export default function Dashboard({
           </p>
         </div>
       </div>
+
+      {breakEven.totalFixedBase > 0 && (
+        <div className="card stack-sm dashboard-breakeven-card">
+          <div className="row-between dashboard-summary-header">
+            <h2 className="section-title" style={{ marginBottom: 0 }}>
+              {t('dashboard.breakEvenTitle')}
+            </h2>
+            {breakEven.status === 'ready' && (
+              <span
+                className={
+                  breakEven.mode === 'sales_mix' ? 'ai-badge' : 'business-profile-badge'
+                }
+              >
+                {breakEven.mode === 'sales_mix'
+                  ? t('expenses.modeSalesMix', { pct: breakEven.matchedSalesCoveragePct })
+                  : t('expenses.modeMenuAverage')}
+              </span>
+            )}
+          </div>
+          {breakEven.status === 'ready' ? (
+            <div className="grid-3">
+              <div>
+                <p className="stat-label">{t('expenses.metricMonthlyFixed')}</p>
+                <p className="stat-value">
+                  {formatCurrency(breakEven.totalFixedBase, currency, exchangeRate)}
+                </p>
+              </div>
+              <div>
+                <p className="stat-label">{t('expenses.metricMonthlyRevenue')}</p>
+                <p className="stat-value highlight">
+                  {formatCurrency(breakEven.monthlyRevenueTargetBase, currency, exchangeRate)}
+                </p>
+              </div>
+              <div>
+                <p className="stat-label">{t('expenses.metricMonthlyUnits')}</p>
+                <p className="stat-value">
+                  {t('expenses.unitsCount', { count: breakEven.monthlyUnitsTarget })}
+                </p>
+                <p className="sales-meta-text">
+                  {t('expenses.dailyUnitsMeta', { count: breakEven.dailyUnitsTarget })}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <p className="empty-state">{t('expenses.breakEvenNoDishes')}</p>
+          )}
+        </div>
+      )}
 
       <div className="stack-sm">
         <div className="row-between dashboard-summary-header">
