@@ -2,7 +2,9 @@ import { calculateDishCost, calculateDishProfit, roundTo } from './calculations.
 
 export const FIXED_EXPENSE_CATEGORIES = [
   'rent',
-  'utilities',
+  'electricity',
+  'water',
+  'internet',
   'payroll',
   'equipment_maintenance',
   'marketing',

@@ -40,10 +40,12 @@ const sampleDishes = [
 ];
 
 describe('breakEven: expense validation, DB mapping, and category summary', () => {
-  it('exposes the exact 7-value closed category enum matching Postgres CHECK', () => {
+  it('exposes the exact 9-value closed category enum matching Postgres CHECK', () => {
     assert.deepEqual(FIXED_EXPENSE_CATEGORIES, [
       'rent',
-      'utilities',
+      'electricity',
+      'water',
+      'internet',
       'payroll',
       'equipment_maintenance',
       'marketing',
@@ -101,19 +103,19 @@ describe('breakEven: expense validation, DB mapping, and category summary', () =
       'invalid_name'
     );
     assert.equal(
-      normalizeFixedExpenseInput({ name: 'Electricity', category: 'unknown_cat', monthlyAmount: 100 }).error,
+      normalizeFixedExpenseInput({ name: 'Electricity', category: 'utilities', monthlyAmount: 100 }).error,
       'invalid_category'
     );
     assert.equal(
-      normalizeFixedExpenseInput({ name: 'Electricity', category: 'utilities', monthlyAmount: 0 }).error,
+      normalizeFixedExpenseInput({ name: 'Electricity', category: 'electricity', monthlyAmount: 0 }).error,
       'invalid_amount'
     );
     assert.equal(
-      normalizeFixedExpenseInput({ name: 'Electricity', category: 'utilities', monthlyAmount: -25 }).error,
+      normalizeFixedExpenseInput({ name: 'Electricity', category: 'electricity', monthlyAmount: -25 }).error,
       'invalid_amount'
     );
     assert.equal(
-      normalizeFixedExpenseInput({ name: 'Electricity', category: 'utilities', monthlyAmount: 1e9 }).error,
+      normalizeFixedExpenseInput({ name: 'Electricity', category: 'electricity', monthlyAmount: 1e9 }).error,
       'invalid_amount'
     );
   });
@@ -121,19 +123,21 @@ describe('breakEven: expense validation, DB mapping, and category summary', () =
   it('summarizes active expenses only and calculates category share percentages', () => {
     const summary = summarizeFixedExpenses([
       { id: '1', name: 'Rent', category: 'rent', monthlyAmount: 600, isActive: true },
-      { id: '2', name: 'Power', category: 'utilities', monthlyAmount: 150, isActive: true },
-      { id: '3', name: 'Water', category: 'utilities', monthlyAmount: 50, isActive: true },
-      { id: '4', name: 'Staff', category: 'payroll', monthlyAmount: 200, isActive: true },
-      { id: '5', name: 'Paused ads', category: 'marketing', monthlyAmount: 500, isActive: false },
+      { id: '2', name: 'Power meter 1', category: 'electricity', monthlyAmount: 150, isActive: true },
+      { id: '3', name: 'Power meter 2', category: 'electricity', monthlyAmount: 50, isActive: true },
+      { id: '4', name: 'Water', category: 'water', monthlyAmount: 120, isActive: true },
+      { id: '5', name: 'Fiber internet', category: 'internet', monthlyAmount: 80, isActive: true },
+      { id: '6', name: 'Paused ads', category: 'marketing', monthlyAmount: 500, isActive: false },
     ]);
 
-    assert.equal(summary.activeCount, 4);
+    assert.equal(summary.activeCount, 5);
     assert.equal(summary.pausedCount, 1);
     assert.equal(summary.totalMonthlyBase, 1000);
     assert.deepEqual(summary.categoryBreakdown, [
       { category: 'rent', monthlyAmountBase: 600, sharePct: 60, count: 1 },
-      { category: 'utilities', monthlyAmountBase: 200, sharePct: 20, count: 2 },
-      { category: 'payroll', monthlyAmountBase: 200, sharePct: 20, count: 1 },
+      { category: 'electricity', monthlyAmountBase: 200, sharePct: 20, count: 2 },
+      { category: 'water', monthlyAmountBase: 120, sharePct: 12, count: 1 },
+      { category: 'internet', monthlyAmountBase: 80, sharePct: 8, count: 1 },
     ]);
   });
 });
@@ -149,7 +153,7 @@ describe('breakEven: deterministic break-even analysis', () => {
     const analysis = calculateBreakEvenAnalysis({
       expenses: [
         { id: 'e1', name: 'Rent', category: 'rent', monthlyAmount: 700, isActive: true },
-        { id: 'e2', name: 'Utilities', category: 'utilities', monthlyAmount: 300, isActive: true },
+        { id: 'e2', name: 'Electricity', category: 'electricity', monthlyAmount: 300, isActive: true },
       ],
       dishes: sampleDishes,
       ingredients: sampleIngredients,
