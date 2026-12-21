@@ -4,6 +4,7 @@ import { evaluateCors } from './cors.ts';
 import {
   buildBusinessProfileSummary,
   buildDishFinancialSummary,
+  buildFixedExpensesBreakEvenContext,
   buildMenuFinancialSummary,
   buildSalesSummaryContext,
   DEFAULT_EXCHANGE_RATE,
@@ -11,6 +12,7 @@ import {
   type BusinessProfileSummary,
   type CurrencyCode,
   type DishRecord,
+  type FixedExpensesBreakEvenContext,
   type IngredientRecord,
   type SalesSummaryContext,
 } from './calculations.ts';
@@ -259,6 +261,7 @@ Deno.serve(async (req: Request) => {
         dishesResult,
         profileResult,
         salesResult,
+        fixedExpensesResult,
       ] = await Promise.all([
         sessionQuery,
         historyQuery,
@@ -279,6 +282,9 @@ Deno.serve(async (req: Request) => {
             'period_start, period_end, days_covered, weekday_share_pct, weekend_share_pct, peak_days, monthly_trend, product_mix, unmapped_share_pct'
           )
           .maybeSingle(),
+        supabase
+          .from('fixed_expenses')
+          .select('category, monthly_amount, is_active'),
       ]);
 
       if (sessionResult.error) throw sessionResult.error;
@@ -287,6 +293,7 @@ Deno.serve(async (req: Request) => {
       if (dishesResult.error) throw dishesResult.error;
       if (profileResult.error) throw profileResult.error;
       if (salesResult.error) throw salesResult.error;
+      if (fixedExpensesResult.error) throw fixedExpensesResult.error;
 
       if (requestedSessionId && !sessionResult.data) {
         return jsonResponse({ error: 'Chat session not found' }, 404, corsHeaders);
@@ -297,6 +304,14 @@ Deno.serve(async (req: Request) => {
       const financials = buildMenuFinancialSummary(dishes, ingredients, currency, DEFAULT_EXCHANGE_RATE);
       const businessProfile = buildBusinessProfileSummary(profileResult.data);
       const salesSummary = buildSalesSummaryContext(salesResult.data);
+      const fixedExpenses = buildFixedExpensesBreakEvenContext({
+        expenseRows: fixedExpensesResult.data,
+        dishes,
+        ingredients,
+        rawSalesProductMix: salesResult.data?.product_mix,
+        currency,
+        exchangeRate: DEFAULT_EXCHANGE_RATE,
+      });
 
       const history: ChatTurn[] = (historyResult.data ?? [])
         .slice()
@@ -314,6 +329,7 @@ Deno.serve(async (req: Request) => {
         financials,
         businessProfile,
         salesSummary,
+        fixedExpenses,
       });
 
       let activeSession = sessionResult.data;
@@ -429,16 +445,31 @@ Deno.serve(async (req: Request) => {
             .maybeSingle()
         : Promise.resolve({ data: null, error: null });
 
-    const [ingredientsResult, dishesResult, profileResult, salesResult] = await Promise.all([
+    const fixedExpensesQuery =
+      action === 'market_strategy'
+        ? supabase
+            .from('fixed_expenses')
+            .select('category, monthly_amount, is_active')
+        : Promise.resolve({ data: null, error: null });
+
+    const [
+      ingredientsResult,
+      dishesResult,
+      profileResult,
+      salesResult,
+      fixedExpensesResult,
+    ] = await Promise.all([
       ingredientsQuery,
       dishesQuery,
       profileQuery,
       salesQuery,
+      fixedExpensesQuery,
     ]);
     if (ingredientsResult.error) throw ingredientsResult.error;
     if (dishesResult.error) throw dishesResult.error;
     if (profileResult.error) throw profileResult.error;
     if (salesResult.error) throw salesResult.error;
+    if (fixedExpensesResult.error) throw fixedExpensesResult.error;
 
     const businessProfile = buildBusinessProfileSummary(profileResult.data);
     const salesSummary: SalesSummaryContext | null =
@@ -458,6 +489,7 @@ Deno.serve(async (req: Request) => {
     const ingredients = mapIngredientRows(ingredientsResult.data);
 
     let financials;
+    let fixedExpenses: FixedExpensesBreakEvenContext | null = null;
     if (action === 'analyze_dish') {
       const row = dishesResult.data;
       if (!row) {
@@ -492,6 +524,16 @@ Deno.serve(async (req: Request) => {
       }
 
       financials = buildMenuFinancialSummary(dishes, ingredients, currency, DEFAULT_EXCHANGE_RATE);
+      if (action === 'market_strategy') {
+        fixedExpenses = buildFixedExpensesBreakEvenContext({
+          expenseRows: fixedExpensesResult.data,
+          dishes,
+          ingredients,
+          rawSalesProductMix: salesResult.data?.product_mix,
+          currency,
+          exchangeRate: DEFAULT_EXCHANGE_RATE,
+        });
+      }
     }
 
     const businessContext: BusinessProfileSummary | { businessType: string } | null =
@@ -518,6 +560,9 @@ Deno.serve(async (req: Request) => {
     }
     if (salesSummary) {
       hashInput.salesSummary = salesSummary;
+    }
+    if (fixedExpenses) {
+      hashInput.fixedExpenses = fixedExpenses;
     }
     const contextHash = await sha256Hex(hashInput);
 
@@ -572,6 +617,7 @@ Deno.serve(async (req: Request) => {
       financials,
       businessContext,
       salesSummary,
+      fixedExpenses,
     });
 
     await Promise.all([

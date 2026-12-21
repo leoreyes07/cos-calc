@@ -99,6 +99,66 @@ export interface SalesSummaryContext {
   unmappedSharePct: number;
 }
 
+export type FixedExpenseCategory =
+  | 'rent'
+  | 'electricity'
+  | 'water'
+  | 'internet'
+  | 'payroll'
+  | 'equipment_maintenance'
+  | 'marketing'
+  | 'taxes_licenses'
+  | 'other';
+
+export interface FixedExpenseRow {
+  category?: unknown;
+  monthly_amount?: unknown;
+  is_active?: unknown;
+}
+
+export interface FixedExpensesBreakEvenContext {
+  currency: CurrencyCode;
+  activeCount: number;
+  pausedCount: number;
+  totalMonthlyFixed: number;
+  categoryBreakdown: Array<{
+    category: FixedExpenseCategory;
+    monthlyAmount: number;
+    sharePct: number;
+    count: number;
+  }>;
+  breakEven: {
+    status: 'ready' | 'no_profitable_dishes';
+    mode: 'sales_mix' | 'menu_average' | null;
+    operatingDays: number;
+    monthlyRevenueTarget: number | null;
+    dailyRevenueTarget: number | null;
+    monthlyUnitsTarget: number | null;
+    dailyUnitsTarget: number | null;
+    weightedContributionMargin: number | null;
+    weightedMarginPct: number | null;
+    matchedSalesCoveragePct: number;
+  };
+}
+
+const FIXED_EXPENSE_CATEGORY_ORDER: FixedExpenseCategory[] = [
+  'rent',
+  'electricity',
+  'water',
+  'internet',
+  'payroll',
+  'equipment_maintenance',
+  'marketing',
+  'taxes_licenses',
+  'other',
+];
+
+const ALLOWED_FIXED_EXPENSE_CATEGORIES = new Set<FixedExpenseCategory>(
+  FIXED_EXPENSE_CATEGORY_ORDER
+);
+
+const DEFAULT_OPERATING_DAYS = 30;
+
 const VALID_WEEKDAY_CODES = new Set(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const YEAR_MONTH_RE = /^\d{4}-\d{2}$/;
@@ -429,5 +489,189 @@ export function buildMenuFinancialSummary(
         marginPercent: summary.marginPercent,
       };
     }),
+  };
+}
+
+export function buildFixedExpensesBreakEvenContext({
+  expenseRows,
+  dishes,
+  ingredients,
+  rawSalesProductMix = null,
+  currency = 'USD',
+  exchangeRate = DEFAULT_EXCHANGE_RATE,
+}: {
+  expenseRows: FixedExpenseRow[] | null | undefined;
+  dishes: DishRecord[];
+  ingredients: IngredientRecord[];
+  rawSalesProductMix?: unknown;
+  currency?: CurrencyCode;
+  exchangeRate?: number;
+}): FixedExpensesBreakEvenContext | null {
+  if (!Array.isArray(expenseRows) || expenseRows.length === 0) return null;
+
+  const activeCurrency: CurrencyCode = Object.hasOwn(CURRENCIES, currency) ? currency : 'USD';
+  const safeRate = getSafeExchangeRate(exchangeRate);
+
+  let activeCount = 0;
+  let pausedCount = 0;
+  let totalFixedBaseRaw = 0;
+  const byCategory = new Map<FixedExpenseCategory, { totalBase: number; count: number }>();
+
+  for (const row of expenseRows) {
+    if (!row || typeof row !== 'object') continue;
+    const amountBase = Number(row.monthly_amount);
+    if (!Number.isFinite(amountBase) || amountBase <= 0) continue;
+
+    if (!row.is_active) {
+      pausedCount += 1;
+      continue;
+    }
+
+    activeCount += 1;
+    totalFixedBaseRaw += amountBase;
+
+    const rawCat = typeof row.category === 'string' ? row.category.trim() : '';
+    const category: FixedExpenseCategory = ALLOWED_FIXED_EXPENSE_CATEGORIES.has(
+      rawCat as FixedExpenseCategory
+    )
+      ? (rawCat as FixedExpenseCategory)
+      : 'other';
+
+    const existing = byCategory.get(category) ?? { totalBase: 0, count: 0 };
+    existing.totalBase += amountBase;
+    existing.count += 1;
+    byCategory.set(category, existing);
+  }
+
+  const totalFixedBase = roundTo(totalFixedBaseRaw, 4);
+  if (totalFixedBase <= 0) return null;
+
+  const categoryBreakdown = Array.from(byCategory.entries())
+    .map(([category, stats]) => ({
+      category,
+      monthlyAmount: roundTo(convertFromBase(stats.totalBase, activeCurrency, safeRate), 2),
+      sharePct: roundTo((stats.totalBase / totalFixedBaseRaw) * 100, 1),
+      count: stats.count,
+    }))
+    .sort(
+      (a, b) =>
+        b.monthlyAmount - a.monthlyAmount ||
+        FIXED_EXPENSE_CATEGORY_ORDER.indexOf(a.category) -
+          FIXED_EXPENSE_CATEGORY_ORDER.indexOf(b.category)
+    );
+
+  const profitableDishes = dishes
+    .map((dish) => {
+      const { totalCost } = calculateDishCost(dish, ingredients);
+      const pricing = calculateDishProfit(totalCost, dish.salePrice);
+      if (!pricing.hasSalePrice || pricing.profit === null || pricing.profit <= 0) {
+        return null;
+      }
+      return {
+        dishId: dish.id,
+        salePriceBase: roundTo(pricing.salePrice!, 4),
+        profitBase: roundTo(pricing.profit, 4),
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  if (profitableDishes.length === 0) {
+    return {
+      currency: activeCurrency,
+      activeCount,
+      pausedCount,
+      totalMonthlyFixed: roundTo(convertFromBase(totalFixedBase, activeCurrency, safeRate), 2),
+      categoryBreakdown,
+      breakEven: {
+        status: 'no_profitable_dishes',
+        mode: null,
+        operatingDays: DEFAULT_OPERATING_DAYS,
+        monthlyRevenueTarget: null,
+        dailyRevenueTarget: null,
+        monthlyUnitsTarget: null,
+        dailyUnitsTarget: null,
+        weightedContributionMargin: null,
+        weightedMarginPct: null,
+        matchedSalesCoveragePct: 0,
+      },
+    };
+  }
+
+  const profitableById = new Map(profitableDishes.map((d) => [d.dishId, d]));
+  const mixByDishId = new Map<string, number>();
+
+  if (Array.isArray(rawSalesProductMix)) {
+    for (const item of rawSalesProductMix) {
+      if (!item || typeof item !== 'object') continue;
+      const record = item as Record<string, unknown>;
+      const dishId = typeof record.dishId === 'string' ? record.dishId.trim() : '';
+      if (!dishId || !profitableById.has(dishId)) continue;
+      const share = Number(record.volumeSharePct);
+      if (!Number.isFinite(share) || share <= 0) continue;
+      mixByDishId.set(dishId, (mixByDishId.get(dishId) ?? 0) + share);
+    }
+  }
+
+  let mode: 'sales_mix' | 'menu_average' = 'menu_average';
+  let weightedProfitBase = 0;
+  let weightedSalePriceBase = 0;
+  let matchedSalesCoveragePct = 0;
+
+  if (mixByDishId.size > 0) {
+    const totalMatchedShare = Array.from(mixByDishId.values()).reduce((acc, s) => acc + s, 0);
+    if (totalMatchedShare > 0) {
+      mode = 'sales_mix';
+      matchedSalesCoveragePct = roundTo(Math.min(100, totalMatchedShare), 1);
+      for (const [dishId, share] of mixByDishId.entries()) {
+        const dish = profitableById.get(dishId)!;
+        const weight = share / totalMatchedShare;
+        weightedProfitBase += weight * dish.profitBase;
+        weightedSalePriceBase += weight * dish.salePriceBase;
+      }
+    }
+  }
+
+  if (mode === 'menu_average') {
+    const count = profitableDishes.length;
+    weightedProfitBase = profitableDishes.reduce((acc, d) => acc + d.profitBase, 0) / count;
+    weightedSalePriceBase = profitableDishes.reduce((acc, d) => acc + d.salePriceBase, 0) / count;
+  }
+
+  const cmRatio = weightedSalePriceBase > 0 ? weightedProfitBase / weightedSalePriceBase : 0;
+  const monthlyUnitsTarget =
+    weightedProfitBase > 0 ? Math.ceil(totalFixedBase / weightedProfitBase) : null;
+  const dailyUnitsTarget =
+    monthlyUnitsTarget !== null ? roundTo(monthlyUnitsTarget / DEFAULT_OPERATING_DAYS, 1) : null;
+  const monthlyRevenueBase = cmRatio > 0 ? roundTo(totalFixedBase / cmRatio, 2) : null;
+  const dailyRevenueBase =
+    monthlyRevenueBase !== null ? roundTo(monthlyRevenueBase / DEFAULT_OPERATING_DAYS, 2) : null;
+
+  return {
+    currency: activeCurrency,
+    activeCount,
+    pausedCount,
+    totalMonthlyFixed: roundTo(convertFromBase(totalFixedBase, activeCurrency, safeRate), 2),
+    categoryBreakdown,
+    breakEven: {
+      status: 'ready',
+      mode,
+      operatingDays: DEFAULT_OPERATING_DAYS,
+      monthlyRevenueTarget:
+        monthlyRevenueBase !== null
+          ? roundTo(convertFromBase(monthlyRevenueBase, activeCurrency, safeRate), 2)
+          : null,
+      dailyRevenueTarget:
+        dailyRevenueBase !== null
+          ? roundTo(convertFromBase(dailyRevenueBase, activeCurrency, safeRate), 2)
+          : null,
+      monthlyUnitsTarget,
+      dailyUnitsTarget,
+      weightedContributionMargin: roundTo(
+        convertFromBase(weightedProfitBase, activeCurrency, safeRate),
+        2
+      ),
+      weightedMarginPct: roundTo(cmRatio * 100, 1),
+      matchedSalesCoveragePct,
+    },
   };
 }

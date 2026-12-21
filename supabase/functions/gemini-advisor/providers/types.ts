@@ -1,6 +1,7 @@
 import type {
   BusinessProfileSummary,
   DishFinancialSummary,
+  FixedExpensesBreakEvenContext,
   MenuFinancialSummary,
   SalesSummaryContext,
 } from '../calculations.ts';
@@ -26,6 +27,7 @@ export interface StructuredAdviceRequest {
   financials: DishFinancialSummary | MenuFinancialSummary;
   businessContext?: BusinessProfileSummary | { businessType: string } | null;
   salesSummary?: SalesSummaryContext | null;
+  fixedExpenses?: FixedExpensesBreakEvenContext | null;
 }
 
 export interface StructuredAdviceResult {
@@ -41,6 +43,7 @@ export interface ChatReplyRequest {
   financials: MenuFinancialSummary;
   businessProfile?: BusinessProfileSummary | null;
   salesSummary?: SalesSummaryContext | null;
+  fixedExpenses?: FixedExpensesBreakEvenContext | null;
 }
 
 export interface ChatReplyResult {
