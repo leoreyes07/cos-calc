@@ -14,6 +14,7 @@ export const CURRENCIES: Record<'USD' | 'NIO', { code: 'USD' | 'NIO'; symbol: st
 export const DEFAULT_EXCHANGE_RATE = 36.62;
 
 export type CurrencyCode = 'USD' | 'NIO';
+export type ProductType = 'recipe' | 'resale';
 
 export interface IngredientRecord {
   id: string;
@@ -31,6 +32,9 @@ export interface DishItemRecord {
 export interface DishRecord {
   id: string;
   name: string;
+  itemType?: ProductType;
+  purchasePrice?: number | null;
+  purchaseQty?: number | null;
   salePrice: number | null;
   items: DishItemRecord[];
 }
@@ -44,6 +48,7 @@ export interface DishItemSummary {
 
 export interface DishFinancialSummary {
   dishName: string;
+  itemType?: ProductType;
   currency: CurrencyCode;
   totalCost: number;
   salePrice: number | null;
@@ -59,6 +64,7 @@ export interface MenuFinancialSummary {
   averageCost: number;
   dishes: Array<{
     dishName: string;
+    itemType?: ProductType;
     totalCost: number;
     salePrice: number | null;
     profit: number | null;
@@ -375,8 +381,32 @@ export function roundTo(value: number, decimals = 2): number {
   return Object.is(rounded, -0) ? 0 : rounded;
 }
 
+export function isResaleProduct(dish: DishRecord): boolean {
+  return dish.itemType === 'resale';
+}
+
+export function calculateResaleUnitCost(
+  purchasePrice: number | null | undefined,
+  purchaseQty: number | null | undefined
+): number {
+  const price = Number(purchasePrice);
+  const qty = Number(purchaseQty);
+  if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(qty) || qty <= 0) {
+    return 0;
+  }
+  return price / qty;
+}
+
 export function calculateDishCost(dish: DishRecord, ingredients: IngredientRecord[]) {
-  const breakdown = dish.items.map((item) => {
+  if (isResaleProduct(dish)) {
+    return {
+      totalCost: calculateResaleUnitCost(dish.purchasePrice, dish.purchaseQty),
+      breakdown: [],
+    };
+  }
+
+  const items = Array.isArray(dish.items) ? dish.items : [];
+  const breakdown = items.map((item) => {
     const rawQty = Number(item.quantity);
     const safeQty = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 0;
     const ingredient = ingredients.find((ing) => ing.id === item.ingredientId);
@@ -438,7 +468,7 @@ export function buildDishFinancialSummary(
   const { totalCost, breakdown } = calculateDishCost(dish, ingredients);
   const pricing = calculateDishProfit(totalCost, dish.salePrice);
 
-  return {
+  const summary: DishFinancialSummary = {
     dishName: sanitizeText(dish.name, 100),
     currency: activeCurrency,
     totalCost: roundTo(convertFromBase(totalCost, activeCurrency, safeRate), 2),
@@ -456,6 +486,12 @@ export function buildDishFinancialSummary(
       cost: roundTo(convertFromBase(item.cost, activeCurrency, safeRate), 2),
     })),
   };
+
+  if (isResaleProduct(dish)) {
+    summary.itemType = 'resale';
+  }
+
+  return summary;
 }
 
 export function buildMenuFinancialSummary(
@@ -481,13 +517,17 @@ export function buildMenuFinancialSummary(
     averageCost: roundTo(convertFromBase(rawAvgCost, activeCurrency, safeRate), 2),
     dishes: cappedDishes.map((dish) => {
       const summary = buildDishFinancialSummary(dish, ingredients, activeCurrency, safeRate);
-      return {
+      const entry: MenuFinancialSummary['dishes'][number] = {
         dishName: summary.dishName,
         totalCost: summary.totalCost,
         salePrice: summary.salePrice,
         profit: summary.profit,
         marginPercent: summary.marginPercent,
       };
+      if (summary.itemType === 'resale') {
+        entry.itemType = 'resale';
+      }
+      return entry;
     }),
   };
 }

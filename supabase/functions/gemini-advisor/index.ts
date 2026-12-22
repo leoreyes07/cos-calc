@@ -91,6 +91,15 @@ function mapDishRows(rows: Array<Record<string, unknown>> | null): DishRecord[] 
   return (rows ?? []).map((row) => ({
     id: String(row.id),
     name: String(row.name ?? ''),
+    itemType: row.item_type === 'resale' ? 'resale' : 'recipe',
+    purchasePrice:
+      row.purchase_price !== null && row.purchase_price !== undefined
+        ? Number(row.purchase_price)
+        : null,
+    purchaseQty:
+      row.purchase_qty !== null && row.purchase_qty !== undefined
+        ? Number(row.purchase_qty)
+        : null,
     salePrice: row.sale_price !== null && row.sale_price !== undefined ? Number(row.sale_price) : null,
     items: (Array.isArray(row.dish_items) ? row.dish_items : []).map(
       (item: { ingredient_id: string | null; quantity: number }) => ({
@@ -270,7 +279,7 @@ Deno.serve(async (req: Request) => {
           .select('id, name, purchase_price, purchase_qty, purchase_unit'),
         supabase
           .from('dishes')
-          .select('id, name, sale_price, created_at, dish_items(ingredient_id, quantity)')
+          .select('id, name, item_type, purchase_price, purchase_qty, sale_price, created_at, dish_items(ingredient_id, quantity)')
           .order('created_at', { ascending: false }),
         supabase
           .from('business_profiles')
@@ -422,12 +431,12 @@ Deno.serve(async (req: Request) => {
       action === 'analyze_dish'
         ? supabase
             .from('dishes')
-            .select('id, name, sale_price, dish_items(ingredient_id, quantity)')
+            .select('id, name, item_type, purchase_price, purchase_qty, sale_price, dish_items(ingredient_id, quantity)')
             .eq('id', dishId)
             .maybeSingle()
         : supabase
             .from('dishes')
-            .select('id, name, sale_price, created_at, dish_items(ingredient_id, quantity)')
+            .select('id, name, item_type, purchase_price, purchase_qty, sale_price, created_at, dish_items(ingredient_id, quantity)')
             .order('created_at', { ascending: false });
 
     const profileQuery = supabase
@@ -499,6 +508,15 @@ Deno.serve(async (req: Request) => {
       const dish: DishRecord = {
         id: row.id,
         name: row.name,
+        itemType: row.item_type === 'resale' ? 'resale' : 'recipe',
+        purchasePrice:
+          row.purchase_price !== null && row.purchase_price !== undefined
+            ? Number(row.purchase_price)
+            : null,
+        purchaseQty:
+          row.purchase_qty !== null && row.purchase_qty !== undefined
+            ? Number(row.purchase_qty)
+            : null,
         salePrice: row.sale_price !== null ? Number(row.sale_price) : null,
         items: (row.dish_items ?? []).map((item: { ingredient_id: string | null; quantity: number }) => ({
           ingredientId: item.ingredient_id,
