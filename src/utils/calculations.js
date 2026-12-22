@@ -14,8 +14,17 @@ export const CURRENCIES = {
 export const DEFAULT_EXCHANGE_RATE = 36.62;
 
 export const PRODUCT_TYPES = ['recipe', 'resale'];
+export const SUPPLY_TYPES = ['ingredient', 'packaging'];
 
 const MAX_RESALE_VALUE = 100000000;
+
+export function normalizeSupplyType(value) {
+  return value === 'packaging' ? 'packaging' : 'ingredient';
+}
+
+export function isPackagingSupply(supply) {
+  return Boolean(supply && supply.supplyType === 'packaging');
+}
 
 export function isResaleProduct(dish) {
   return Boolean(dish && dish.itemType === 'resale');
@@ -102,6 +111,8 @@ export function calculateDishCost(dish, ingredients) {
   if (isResaleProduct(dish)) {
     return {
       totalCost: calculateResaleUnitCost(dish.purchasePrice, dish.purchaseQty),
+      ingredientCost: 0,
+      packagingCost: 0,
       breakdown: [],
     };
   }
@@ -116,6 +127,7 @@ export function calculateDishCost(dish, ingredients) {
         rowId: item.rowId,
         ingredientId: item.ingredientId,
         name: 'Deleted ingredient',
+        supplyType: 'ingredient',
         quantity: safeQty,
         unit: '',
         cost: 0,
@@ -129,14 +141,21 @@ export function calculateDishCost(dish, ingredients) {
       rowId: item.rowId,
       ingredientId: ingredient.id,
       name: ingredient.name,
+      supplyType: normalizeSupplyType(ingredient.supplyType),
       quantity: safeQty,
       unit: getBaseUnit(ingredient.purchaseUnit),
       cost,
     };
   });
 
-  const totalCost = breakdown.reduce((sum, item) => sum + item.cost, 0);
-  return { totalCost, breakdown };
+  const ingredientCost = breakdown
+    .filter((item) => item.supplyType !== 'packaging')
+    .reduce((sum, item) => sum + item.cost, 0);
+  const packagingCost = breakdown
+    .filter((item) => item.supplyType === 'packaging')
+    .reduce((sum, item) => sum + item.cost, 0);
+  const totalCost = ingredientCost + packagingCost;
+  return { totalCost, ingredientCost, packagingCost, breakdown };
 }
 
 export function calculateDishProfit(totalCost, salePrice) {
@@ -225,12 +244,18 @@ export function buildDishFinancialSummary(
       ? roundTo(convertFromBase(pricing.profit, activeCurrency, safeRate), 2)
       : null,
     marginPercent: pricing.hasSalePrice ? roundTo(pricing.margin, 1) : null,
-    items: breakdown.map((item) => ({
-      name: item.name,
-      quantity: item.quantity,
-      unit: item.unit,
-      cost: roundTo(convertFromBase(item.cost, activeCurrency, safeRate), 2),
-    })),
+    items: breakdown.map((item) => {
+      const entry = {
+        name: item.name,
+        quantity: item.quantity,
+        unit: item.unit,
+        cost: roundTo(convertFromBase(item.cost, activeCurrency, safeRate), 2),
+      };
+      if (item.supplyType === 'packaging') {
+        entry.supplyType = 'packaging';
+      }
+      return entry;
+    }),
   };
 
   if (isResaleProduct(dish)) {

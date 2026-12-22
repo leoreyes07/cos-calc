@@ -9,12 +9,22 @@ export default function IngredientForm({ onSubmit, editing = null, onCancel, cur
     ? String(Number(convertFromBase(editing.purchasePrice, currency, exchangeRate).toFixed(2)))
     : '';
 
+  const [supplyType, setSupplyType] = useState(
+    editing?.supplyType === 'packaging' ? 'packaging' : 'ingredient'
+  );
   const [name, setName] = useState(editing?.name ?? '');
   const [purchasePrice, setPurchasePrice] = useState(initialPrice);
   const [purchaseQty, setPurchaseQty] = useState(editing ? String(editing.purchaseQty) : '');
   const [purchaseUnit, setPurchaseUnit] = useState(editing?.purchaseUnit ?? 'kg');
 
   const currencySymbol = getCurrencySymbol(currency);
+
+  const handleSelectSupplyType = (nextType) => {
+    setSupplyType(nextType);
+    if (!editing && nextType === 'packaging') {
+      setPurchaseUnit('u');
+    }
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -27,6 +37,7 @@ export default function IngredientForm({ onSubmit, editing = null, onCancel, cur
     onSubmit({
       id: editing ? editing.id : crypto.randomUUID(),
       name: name.trim(),
+      supplyType,
       purchasePrice: priceUnchanged
         ? editing.purchasePrice
         : convertToBase(Number(purchasePrice), currency, exchangeRate),
@@ -42,14 +53,36 @@ export default function IngredientForm({ onSubmit, editing = null, onCancel, cur
   };
 
   return (
-    <form onSubmit={handleSubmit} className="card">
-      <h2 className="section-title">
-        {editing ? t('ingredientForm.editTitle') : t('ingredientForm.title')}
-      </h2>
+    <form onSubmit={handleSubmit} className="card stack-sm">
+      <div className="row-between dish-form-header">
+        <h2 className="section-title" style={{ marginBottom: 0 }}>
+          {editing ? t('ingredientForm.editTitle') : t('ingredientForm.title')}
+        </h2>
+        <div className="product-type-toggle" role="group" aria-label={t('ingredientForm.typeLabel')}>
+          <button
+            type="button"
+            className={`btn btn-sm ${supplyType === 'ingredient' ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => handleSelectSupplyType('ingredient')}
+          >
+            {t('supply.typeIngredient')}
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${supplyType === 'packaging' ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => handleSelectSupplyType('packaging')}
+          >
+            {t('supply.typePackaging')}
+          </button>
+        </div>
+      </div>
       <div className="form-grid-4">
         <input
           type="text"
-          placeholder={t('ingredientForm.namePlaceholder')}
+          placeholder={
+            supplyType === 'packaging'
+              ? t('ingredientForm.packagingNamePlaceholder')
+              : t('ingredientForm.namePlaceholder')
+          }
           value={name}
           onChange={(e) => setName(e.target.value)}
           className="input"

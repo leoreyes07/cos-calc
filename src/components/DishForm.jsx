@@ -303,7 +303,8 @@ export default function DishForm({
               <option value="">{t('dishForm.selectIngredient')}</option>
               {ingredients.map((ing) => (
                 <option key={ing.id} value={ing.id}>
-                  {ing.name} ({getBaseUnit(ing.purchaseUnit)})
+                  {ing.name} ({getBaseUnit(ing.purchaseUnit)}
+                  {ing.supplyType === 'packaging' ? ` - ${t('supply.typePackaging')}` : ''})
                 </option>
               ))}
             </select>

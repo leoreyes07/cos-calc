@@ -4,7 +4,10 @@ import {
   CURRENCIES,
   DEFAULT_EXCHANGE_RATE,
   PRODUCT_TYPES,
+  SUPPLY_TYPES,
   isResaleProduct,
+  isPackagingSupply,
+  normalizeSupplyType,
   calculateResaleUnitCost,
   normalizeResaleProductFields,
   getSafeExchangeRate,
@@ -287,5 +290,72 @@ describe('calculations: resale products (bought ready-made)', () => {
       normalizeResaleProductFields({ purchasePrice: 12, purchaseQty: -2 }).error,
       'invalid_purchase_qty'
     );
+  });
+});
+
+describe('calculations: supply types (ingredient vs packaging)', () => {
+  it('exposes SUPPLY_TYPES enum and normalizes supplyType safely', () => {
+    assert.deepEqual(SUPPLY_TYPES, ['ingredient', 'packaging']);
+    assert.equal(normalizeSupplyType('packaging'), 'packaging');
+    assert.equal(normalizeSupplyType('ingredient'), 'ingredient');
+    assert.equal(normalizeSupplyType('unknown'), 'ingredient');
+    assert.equal(normalizeSupplyType(undefined), 'ingredient');
+    assert.equal(isPackagingSupply({ supplyType: 'packaging' }), true);
+    assert.equal(isPackagingSupply({ supplyType: 'ingredient' }), false);
+    assert.equal(isPackagingSupply(null), false);
+  });
+
+  it('tracks ingredientCost vs packagingCost in calculateDishCost and tags packaging in summary', () => {
+    const supplies = [
+      {
+        id: 'sup-1',
+        name: 'Vanilla Ice Cream',
+        supplyType: 'ingredient',
+        purchasePrice: 20,
+        purchaseQty: 2,
+        purchaseUnit: 'kg',
+      },
+      {
+        id: 'sup-2',
+        name: '12oz Plastic Cup + Lid',
+        supplyType: 'packaging',
+        purchasePrice: 10,
+        purchaseQty: 50,
+        purchaseUnit: 'u',
+      },
+    ];
+
+    // 100g ice cream = 1.00 USD, 1 cup = 0.20 USD -> total 1.20 USD
+    const recipe = {
+      id: 'dish-milkshake',
+      name: 'Vanilla Milkshake',
+      itemType: 'recipe',
+      salePrice: 3.0,
+      items: [
+        { ingredientId: 'sup-1', quantity: 100 },
+        { ingredientId: 'sup-2', quantity: 1 },
+      ],
+    };
+
+    const cost = calculateDishCost(recipe, supplies);
+    assert.equal(roundTo(cost.totalCost, 2), 1.2);
+    assert.equal(roundTo(cost.ingredientCost, 2), 1);
+    assert.equal(roundTo(cost.packagingCost, 2), 0.2);
+    assert.equal(cost.breakdown[0].supplyType, 'ingredient');
+    assert.equal(cost.breakdown[1].supplyType, 'packaging');
+
+    const summary = buildDishFinancialSummary(recipe, supplies, 'USD', 36.62);
+    assert.deepEqual(summary, {
+      dishName: 'Vanilla Milkshake',
+      currency: 'USD',
+      totalCost: 1.2,
+      salePrice: 3,
+      profit: 1.8,
+      marginPercent: 60,
+      items: [
+        { name: 'Vanilla Ice Cream', quantity: 100, unit: 'g', cost: 1 },
+        { name: '12oz Plastic Cup + Lid', quantity: 1, unit: 'u', cost: 0.2, supplyType: 'packaging' },
+      ],
+    });
   });
 });

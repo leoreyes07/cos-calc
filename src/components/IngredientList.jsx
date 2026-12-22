@@ -1,4 +1,4 @@
-import { getBaseUnit, getUnitCost, formatCurrency } from '../utils/calculations';
+import { getBaseUnit, getUnitCost, formatCurrency, isPackagingSupply } from '../utils/calculations';
 import { useTranslation } from '../i18n/LanguageContext';
 
 export default function IngredientList({ ingredients, onEdit, onDelete, currency, exchangeRate }) {
@@ -18,6 +18,7 @@ export default function IngredientList({ ingredients, onEdit, onDelete, currency
         <thead>
           <tr>
             <th>{t('ingredients.colIngredient')}</th>
+            <th>{t('ingredients.colType')}</th>
             <th>{t('ingredients.colPackage')}</th>
             <th>{t('ingredients.colPrice')}</th>
             <th>{t('ingredients.colUnitCost')}</th>
@@ -28,10 +29,16 @@ export default function IngredientList({ ingredients, onEdit, onDelete, currency
           {ingredients.map((ing) => {
             const baseUnit = getBaseUnit(ing.purchaseUnit);
             const unitCost = getUnitCost(ing);
+            const packaging = isPackagingSupply(ing);
 
             return (
               <tr key={ing.id}>
                 <td className="font-medium">{ing.name}</td>
+                <td>
+                  <span className={packaging ? 'ai-badge' : 'business-profile-badge'}>
+                    {packaging ? t('supply.typePackaging') : t('supply.typeIngredient')}
+                  </span>
+                </td>
                 <td>
                   {ing.purchaseQty} {ing.purchaseUnit}
                 </td>

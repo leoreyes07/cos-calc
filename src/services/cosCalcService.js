@@ -20,12 +20,14 @@ import {
 import {
     isResaleProduct,
     normalizeResaleProductFields,
+    normalizeSupplyType,
 } from '../utils/calculations';
 
 function mapIngredientFromDb(row) {
     return {
         id: row.id,
         name: row.name,
+        supplyType: normalizeSupplyType(row.supply_type),
         purchasePrice: Number(row.purchase_price),
         purchaseQty: Number(row.purchase_qty),
         purchaseUnit: row.purchase_unit,
@@ -58,7 +60,7 @@ function mapDishFromDb(row) {
 export async function fetchIngredients() {
     const { data, error } = await supabase
         .from('ingredients')
-        .select('id, name, purchase_price, purchase_qty, purchase_unit, created_at')
+        .select('id, name, supply_type, purchase_price, purchase_qty, purchase_unit, created_at')
         .order('created_at', { ascending: false });
 
     if (error) throw error;
@@ -70,11 +72,12 @@ export async function createIngredient(ing) {
         .from('ingredients')
         .insert({
             name: ing.name,
+            supply_type: normalizeSupplyType(ing.supplyType),
             purchase_price: ing.purchasePrice,
             purchase_qty: ing.purchaseQty,
             purchase_unit: ing.purchaseUnit,
         })
-        .select('id, name, purchase_price, purchase_qty, purchase_unit')
+        .select('id, name, supply_type, purchase_price, purchase_qty, purchase_unit')
         .single();
 
     if (error) throw error;
@@ -86,12 +89,13 @@ export async function updateIngredientInDb(ing) {
         .from('ingredients')
         .update({
             name: ing.name,
+            supply_type: normalizeSupplyType(ing.supplyType),
             purchase_price: ing.purchasePrice,
             purchase_qty: ing.purchaseQty,
             purchase_unit: ing.purchaseUnit,
         })
         .eq('id', ing.id)
-        .select('id, name, purchase_price, purchase_qty, purchase_unit')
+        .select('id, name, supply_type, purchase_price, purchase_qty, purchase_unit')
         .single();
 
     if (error) throw error;
