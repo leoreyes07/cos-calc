@@ -6,6 +6,7 @@ import {
   convertToBase,
   getCurrencySymbol,
   isNegativeCurrency,
+  isResaleProduct,
   roundTo,
   formatCurrency,
   formatPercentage,
@@ -138,6 +139,7 @@ function DishSummaryCard({
 }) {
   const { t } = useTranslation();
   const { totalCost, breakdown } = calculateDishCost(dish, ingredients);
+  const resale = isResaleProduct(dish);
   const advisor = useAiAdvisor({
     action: 'analyze_dish',
     dishId: dish.id,
@@ -149,7 +151,12 @@ function DishSummaryCard({
       <div className="card dish-card">
         <div>
           <div className="row-between">
-            <h3>{dish.name}</h3>
+            <div className="dish-card-title-group">
+              <h3>{dish.name}</h3>
+              <span className={resale ? 'ai-badge' : 'business-profile-badge'}>
+                {resale ? t('product.typeResale') : t('product.typeRecipe')}
+              </span>
+            </div>
             {(onEdit || onDelete) && (
               <div className="row-actions">
                 {onEdit && (
@@ -175,17 +182,30 @@ function DishSummaryCard({
           </div>
 
           <ul className="dish-list">
-            {breakdown.map((item, index) => (
-              <li
-                key={item.rowId || item.ingredientId || index}
-                className="row-between"
-              >
+            {resale ? (
+              <li className="row-between">
                 <span>
-                  {item.name} ({item.quantity} {item.unit})
+                  {t('summary.resalePack', { qty: dish.purchaseQty ?? 1 })}
                 </span>
-                <span>{formatCurrency(item.cost, currency, exchangeRate)}</span>
+                <span>
+                  {dish.purchasePrice !== null && dish.purchasePrice !== undefined
+                    ? formatCurrency(dish.purchasePrice, currency, exchangeRate)
+                    : '-'}
+                </span>
               </li>
-            ))}
+            ) : (
+              breakdown.map((item, index) => (
+                <li
+                  key={item.rowId || item.ingredientId || index}
+                  className="row-between"
+                >
+                  <span>
+                    {item.name} ({item.quantity} {item.unit})
+                  </span>
+                  <span>{formatCurrency(item.cost, currency, exchangeRate)}</span>
+                </li>
+              ))
+            )}
           </ul>
         </div>
 

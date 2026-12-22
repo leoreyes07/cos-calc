@@ -17,6 +17,10 @@ import {
     mapFixedExpenseFromDb,
     normalizeFixedExpenseInput,
 } from '../utils/breakEven';
+import {
+    isResaleProduct,
+    normalizeResaleProductFields,
+} from '../utils/calculations';
 
 function mapIngredientFromDb(row) {
     return {
@@ -29,10 +33,20 @@ function mapIngredientFromDb(row) {
 }
 
 function mapDishFromDb(row) {
+    const itemType = row.item_type === 'resale' ? 'resale' : 'recipe';
     return {
         id: row.id,
         name: row.name,
-        salePrice: row.sale_price !== null ? Number(row.sale_price) : null,
+        itemType,
+        purchasePrice:
+            row.purchase_price !== null && row.purchase_price !== undefined
+                ? Number(row.purchase_price)
+                : null,
+        purchaseQty:
+            row.purchase_qty !== null && row.purchase_qty !== undefined
+                ? Number(row.purchase_qty)
+                : null,
+        salePrice: row.sale_price !== null && row.sale_price !== undefined ? Number(row.sale_price) : null,
         items: (row.dish_items || []).map((item) => ({
             rowId: item.id,
             ingredientId: item.ingredient_id,
@@ -92,7 +106,7 @@ export async function deleteIngredientFromDb(id) {
 export async function fetchDishes() {
     const { data, error } = await supabase
         .from('dishes')
-        .select('id, name, sale_price, created_at, dish_items(id, ingredient_id, quantity)')
+        .select('id, name, item_type, purchase_price, purchase_qty, sale_price, created_at, dish_items(id, ingredient_id, quantity)')
         .order('created_at', { ascending: false });
 
     if (error) throw error;
@@ -100,13 +114,41 @@ export async function fetchDishes() {
 }
 
 export async function createDish(dish) {
+    if (isResaleProduct(dish)) {
+        const { valid, error: validationError, payload } = normalizeResaleProductFields({
+            purchasePrice: dish.purchasePrice,
+            purchaseQty: dish.purchaseQty,
+        });
+        if (!valid) {
+            throw new Error(validationError || 'INVALID_RESALE_FIELDS');
+        }
+
+        const { data: createdDish, error: dishError } = await supabase
+            .from('dishes')
+            .insert({
+                name: dish.name,
+                item_type: 'resale',
+                purchase_price: payload.purchase_price,
+                purchase_qty: payload.purchase_qty,
+                sale_price: dish.salePrice ?? null,
+            })
+            .select('id, name, item_type, purchase_price, purchase_qty, sale_price')
+            .single();
+
+        if (dishError) throw dishError;
+        return mapDishFromDb({ ...createdDish, dish_items: [] });
+    }
+
     const { data: createdDish, error: dishError } = await supabase
         .from('dishes')
         .insert({
             name: dish.name,
+            item_type: 'recipe',
+            purchase_price: null,
+            purchase_qty: null,
             sale_price: dish.salePrice ?? null,
         })
-        .select('id, name, sale_price')
+        .select('id, name, item_type, purchase_price, purchase_qty, sale_price')
         .single();
 
     if (dishError) throw dishError;
@@ -130,6 +172,45 @@ export async function createDish(dish) {
 }
 
 export async function updateDishInDb(dish) {
+    if (isResaleProduct(dish)) {
+        const { valid, error: validationError, payload } = normalizeResaleProductFields({
+            purchasePrice: dish.purchasePrice,
+            purchaseQty: dish.purchaseQty,
+        });
+        if (!valid) {
+            throw new Error(validationError || 'INVALID_RESALE_FIELDS');
+        }
+
+        const { error: dishError } = await supabase
+            .from('dishes')
+            .update({
+                name: dish.name,
+                item_type: 'resale',
+                purchase_price: payload.purchase_price,
+                purchase_qty: payload.purchase_qty,
+                sale_price: dish.salePrice ?? null,
+            })
+            .eq('id', dish.id);
+
+        if (dishError) throw dishError;
+
+        const { error: clearItemsError } = await supabase
+            .from('dish_items')
+            .delete()
+            .eq('dish_id', dish.id);
+
+        if (clearItemsError) throw clearItemsError;
+
+        const { data, error: fetchError } = await supabase
+            .from('dishes')
+            .select('id, name, item_type, purchase_price, purchase_qty, sale_price, dish_items(id, ingredient_id, quantity)')
+            .eq('id', dish.id)
+            .single();
+
+        if (fetchError) throw fetchError;
+        return mapDishFromDb(data);
+    }
+
     const { data: existingRows, error: existingError } = await supabase
         .from('dish_items')
         .select('id, ingredient_id')
@@ -141,6 +222,9 @@ export async function updateDishInDb(dish) {
         .from('dishes')
         .update({
             name: dish.name,
+            item_type: 'recipe',
+            purchase_price: null,
+            purchase_qty: null,
             sale_price: dish.salePrice ?? null,
         })
         .eq('id', dish.id);
@@ -195,7 +279,7 @@ export async function updateDishInDb(dish) {
 
     const { data, error: fetchError } = await supabase
         .from('dishes')
-        .select('id, name, sale_price, dish_items(id, ingredient_id, quantity)')
+        .select('id, name, item_type, purchase_price, purchase_qty, sale_price, dish_items(id, ingredient_id, quantity)')
         .eq('id', dish.id)
         .single();
 
@@ -208,7 +292,7 @@ export async function updateDishSalePriceInDb(id, salePrice) {
         .from('dishes')
         .update({ sale_price: salePrice ?? null })
         .eq('id', id)
-        .select('id, name, sale_price, dish_items(id, ingredient_id, quantity)')
+        .select('id, name, item_type, purchase_price, purchase_qty, sale_price, dish_items(id, ingredient_id, quantity)')
         .single();
 
     if (error) throw error;

@@ -528,6 +528,23 @@ body {
   gap: 16px;
 }
 
+.dish-form-header {
+  flex-wrap: wrap;
+}
+
+.product-type-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dish-card-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .dish-list {
   list-style: none;
   display: flex;
@@ -1281,7 +1298,9 @@ body {
     width: 100%;
   }
 
-  .dashboard .dish-card > div > .row-between {
+  .dashboard .dish-card > div > .row-between,
+  .dish-form-header,
+  .dish-card-title-group {
     justify-content: center;
     text-align: center;
   }
