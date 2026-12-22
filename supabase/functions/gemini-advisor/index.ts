@@ -8,6 +8,7 @@ import {
   buildMenuFinancialSummary,
   buildSalesSummaryContext,
   DEFAULT_EXCHANGE_RATE,
+  normalizeSupplyType,
   sanitizeText,
   type BusinessProfileSummary,
   type CurrencyCode,
@@ -81,6 +82,7 @@ function mapIngredientRows(rows: Array<Record<string, unknown>> | null): Ingredi
   return (rows ?? []).map((row) => ({
     id: String(row.id),
     name: String(row.name ?? ''),
+    supplyType: normalizeSupplyType(row.supply_type),
     purchasePrice: Number(row.purchase_price),
     purchaseQty: Number(row.purchase_qty),
     purchaseUnit: String(row.purchase_unit ?? 'u'),
@@ -276,7 +278,7 @@ Deno.serve(async (req: Request) => {
         historyQuery,
         supabase
           .from('ingredients')
-          .select('id, name, purchase_price, purchase_qty, purchase_unit'),
+          .select('id, name, supply_type, purchase_price, purchase_qty, purchase_unit'),
         supabase
           .from('dishes')
           .select('id, name, item_type, purchase_price, purchase_qty, sale_price, created_at, dish_items(ingredient_id, quantity)')
@@ -425,7 +427,7 @@ Deno.serve(async (req: Request) => {
 
     const ingredientsQuery = supabase
       .from('ingredients')
-      .select('id, name, purchase_price, purchase_qty, purchase_unit');
+      .select('id, name, supply_type, purchase_price, purchase_qty, purchase_unit');
 
     const dishesQuery =
       action === 'analyze_dish'

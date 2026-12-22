@@ -15,10 +15,16 @@ export const DEFAULT_EXCHANGE_RATE = 36.62;
 
 export type CurrencyCode = 'USD' | 'NIO';
 export type ProductType = 'recipe' | 'resale';
+export type SupplyType = 'ingredient' | 'packaging';
+
+export function normalizeSupplyType(value: unknown): SupplyType {
+  return value === 'packaging' ? 'packaging' : 'ingredient';
+}
 
 export interface IngredientRecord {
   id: string;
   name: string;
+  supplyType?: SupplyType;
   purchasePrice: number;
   purchaseQty: number;
   purchaseUnit: string;
@@ -41,6 +47,7 @@ export interface DishRecord {
 
 export interface DishItemSummary {
   name: string;
+  supplyType?: SupplyType;
   quantity: number;
   unit: string;
   cost: number;
@@ -401,6 +408,8 @@ export function calculateDishCost(dish: DishRecord, ingredients: IngredientRecor
   if (isResaleProduct(dish)) {
     return {
       totalCost: calculateResaleUnitCost(dish.purchasePrice, dish.purchaseQty),
+      ingredientCost: 0,
+      packagingCost: 0,
       breakdown: [],
     };
   }
@@ -413,6 +422,7 @@ export function calculateDishCost(dish: DishRecord, ingredients: IngredientRecor
     if (!ingredient) {
       return {
         name: 'Deleted ingredient',
+        supplyType: 'ingredient' as SupplyType,
         quantity: safeQty,
         unit: '',
         cost: 0,
@@ -424,14 +434,21 @@ export function calculateDishCost(dish: DishRecord, ingredients: IngredientRecor
 
     return {
       name: sanitizeText(ingredient.name, 80),
+      supplyType: normalizeSupplyType(ingredient.supplyType),
       quantity: safeQty,
       unit: getBaseUnit(ingredient.purchaseUnit),
       cost,
     };
   });
 
-  const totalCost = breakdown.reduce((sum, item) => sum + item.cost, 0);
-  return { totalCost, breakdown };
+  const ingredientCost = breakdown
+    .filter((item) => item.supplyType !== 'packaging')
+    .reduce((sum, item) => sum + item.cost, 0);
+  const packagingCost = breakdown
+    .filter((item) => item.supplyType === 'packaging')
+    .reduce((sum, item) => sum + item.cost, 0);
+  const totalCost = ingredientCost + packagingCost;
+  return { totalCost, ingredientCost, packagingCost, breakdown };
 }
 
 export function calculateDishProfit(totalCost: number, salePrice: number | null) {
@@ -479,12 +496,18 @@ export function buildDishFinancialSummary(
       ? roundTo(convertFromBase(pricing.profit!, activeCurrency, safeRate), 2)
       : null,
     marginPercent: pricing.hasSalePrice ? roundTo(pricing.margin!, 1) : null,
-    items: breakdown.slice(0, 50).map((item) => ({
-      name: item.name,
-      quantity: item.quantity,
-      unit: item.unit,
-      cost: roundTo(convertFromBase(item.cost, activeCurrency, safeRate), 2),
-    })),
+    items: breakdown.slice(0, 50).map((item) => {
+      const entry: DishItemSummary = {
+        name: item.name,
+        quantity: item.quantity,
+        unit: item.unit,
+        cost: roundTo(convertFromBase(item.cost, activeCurrency, safeRate), 2),
+      };
+      if (item.supplyType === 'packaging') {
+        entry.supplyType = 'packaging';
+      }
+      return entry;
+    }),
   };
 
   if (isResaleProduct(dish)) {
