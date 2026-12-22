@@ -13,6 +13,55 @@ export const CURRENCIES = {
 
 export const DEFAULT_EXCHANGE_RATE = 36.62;
 
+export const PRODUCT_TYPES = ['recipe', 'resale'];
+
+const MAX_RESALE_VALUE = 100000000;
+
+export function isResaleProduct(dish) {
+  return Boolean(dish && dish.itemType === 'resale');
+}
+
+export function calculateResaleUnitCost(purchasePrice, purchaseQty) {
+  const price = Number(purchasePrice);
+  const qty = Number(purchaseQty);
+  if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(qty) || qty <= 0) {
+    return 0;
+  }
+  return price / qty;
+}
+
+export function normalizeResaleProductFields({ purchasePrice, purchaseQty } = {}) {
+  const price = Number(purchasePrice);
+  if (!Number.isFinite(price) || price <= 0 || price > MAX_RESALE_VALUE) {
+    return { valid: false, error: 'invalid_purchase_price', payload: null };
+  }
+
+  const qty = Number(purchaseQty);
+  if (!Number.isFinite(qty) || qty <= 0 || qty > MAX_RESALE_VALUE) {
+    return { valid: false, error: 'invalid_purchase_qty', payload: null };
+  }
+
+  const roundedPrice = roundTo(price, 4);
+  const roundedQty = roundTo(qty, 4);
+
+  if (roundedPrice <= 0 || roundedPrice > MAX_RESALE_VALUE) {
+    return { valid: false, error: 'invalid_purchase_price', payload: null };
+  }
+
+  if (roundedQty <= 0 || roundedQty > MAX_RESALE_VALUE) {
+    return { valid: false, error: 'invalid_purchase_qty', payload: null };
+  }
+
+  return {
+    valid: true,
+    error: null,
+    payload: {
+      purchase_price: roundedPrice,
+      purchase_qty: roundedQty,
+    },
+  };
+}
+
 export function getSafeExchangeRate(exchangeRate) {
   const rate = Number(exchangeRate);
   return Number.isFinite(rate) && rate > 0 ? rate : DEFAULT_EXCHANGE_RATE;
@@ -50,7 +99,15 @@ export function getUnitCost(ingredient) {
 }
 
 export function calculateDishCost(dish, ingredients) {
-  const breakdown = dish.items.map((item) => {
+  if (isResaleProduct(dish)) {
+    return {
+      totalCost: calculateResaleUnitCost(dish.purchasePrice, dish.purchaseQty),
+      breakdown: [],
+    };
+  }
+
+  const items = Array.isArray(dish?.items) ? dish.items : [];
+  const breakdown = items.map((item) => {
     const rawQty = Number(item.quantity);
     const safeQty = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 0;
     const ingredient = ingredients.find((ing) => ing.id === item.ingredientId);
@@ -157,7 +214,7 @@ export function buildDishFinancialSummary(
   const { totalCost, breakdown } = calculateDishCost(dish, ingredients);
   const pricing = calculateDishProfit(totalCost, dish.salePrice);
 
-  return {
+  const summary = {
     dishName: String(dish.name ?? '').trim(),
     currency: activeCurrency,
     totalCost: roundTo(convertFromBase(totalCost, activeCurrency, safeRate), 2),
@@ -175,4 +232,10 @@ export function buildDishFinancialSummary(
       cost: roundTo(convertFromBase(item.cost, activeCurrency, safeRate), 2),
     })),
   };
+
+  if (isResaleProduct(dish)) {
+    summary.itemType = 'resale';
+  }
+
+  return summary;
 }

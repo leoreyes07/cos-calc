@@ -245,4 +245,38 @@ describe('breakEven: deterministic break-even analysis', () => {
     assert.equal(noProfitable.perDish.length, 2);
     assert.equal(noProfitable.perDish.every((d) => d.breakEvenUnits === null), true);
   });
+
+  it('includes resale products seamlessly in break-even analysis alongside recipes', () => {
+    // Fixed = 600 USD
+    // Resale beverage: 12 USD / 24 u = 0.50 USD cost, sale = 1.50 USD -> profit = 1.00 USD (66.7%) -> 600 units
+    // Recipe Dish A: cost = 1.20 USD, sale = 3.20 USD -> profit = 2.00 USD -> 300 units
+    // Avg profit = 1.50 USD -> ceil(600 / 1.50) = 400 units/month
+    const analysis = calculateBreakEvenAnalysis({
+      expenses: [{ id: 'e1', name: 'Rent', category: 'rent', monthlyAmount: 600, isActive: true }],
+      dishes: [
+        sampleDishes[0],
+        {
+          id: 'resale-water',
+          name: 'Bottled Water',
+          itemType: 'resale',
+          purchasePrice: 12,
+          purchaseQty: 24,
+          salePrice: 1.5,
+          items: [],
+        },
+      ],
+      ingredients: sampleIngredients,
+    });
+
+    assert.equal(analysis.status, 'ready');
+    assert.equal(analysis.mode, 'menu_average');
+    assert.equal(analysis.monthlyUnitsTarget, 400);
+    assert.deepEqual(
+      analysis.perDish.map((d) => ({ dishId: d.dishId, breakEvenUnits: d.breakEvenUnits })),
+      [
+        { dishId: 'dish-a', breakEvenUnits: 300 },
+        { dishId: 'resale-water', breakEvenUnits: 600 },
+      ]
+    );
+  });
 });

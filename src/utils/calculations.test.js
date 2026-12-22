@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import {
   CURRENCIES,
   DEFAULT_EXCHANGE_RATE,
+  PRODUCT_TYPES,
+  isResaleProduct,
+  calculateResaleUnitCost,
+  normalizeResaleProductFields,
   getSafeExchangeRate,
   getCurrencySymbol,
   convertFromBase,
@@ -210,5 +214,78 @@ describe('calculations: deterministic dish financial summary (AI-ready, PII-free
         { name: 'Waffle Cone', quantity: 1, unit: 'u', cost: 5.86 },
       ],
     });
+  });
+});
+
+describe('calculations: resale products (bought ready-made)', () => {
+  it('exposes PRODUCT_TYPES enum and detects resale vs recipe products', () => {
+    assert.deepEqual(PRODUCT_TYPES, ['recipe', 'resale']);
+    assert.equal(isResaleProduct({ itemType: 'resale' }), true);
+    assert.equal(isResaleProduct({ itemType: 'recipe' }), false);
+    assert.equal(isResaleProduct({}), false);
+    assert.equal(isResaleProduct(null), false);
+  });
+
+  it('computes resale unit cost safely and returns empty ingredient breakdown', () => {
+    // 24-pack bought for 12 USD -> 0.50 USD per unit
+    assert.equal(calculateResaleUnitCost(12, 24), 0.5);
+    assert.equal(calculateResaleUnitCost(12, 0), 0);
+    assert.equal(calculateResaleUnitCost(-5, 24), 0);
+    assert.equal(calculateResaleUnitCost(NaN, 24), 0);
+
+    const resaleDish = {
+      id: 'resale-1',
+      name: 'Bottled Soda 600ml',
+      itemType: 'resale',
+      purchasePrice: 12,
+      purchaseQty: 24,
+      salePrice: 1.25,
+      items: [],
+    };
+
+    const costResult = calculateDishCost(resaleDish, []);
+    assert.equal(costResult.totalCost, 0.5);
+    assert.deepEqual(costResult.breakdown, []);
+
+    const summary = buildDishFinancialSummary(resaleDish, [], 'USD', 36.62);
+    assert.deepEqual(summary, {
+      dishName: 'Bottled Soda 600ml',
+      itemType: 'resale',
+      currency: 'USD',
+      totalCost: 0.5,
+      salePrice: 1.25,
+      profit: 0.75,
+      marginPercent: 60,
+      items: [],
+    });
+  });
+
+  it('validates and normalizes resale purchasePrice and purchaseQty matching Postgres CHECK', () => {
+    const valid = normalizeResaleProductFields({
+      purchasePrice: 14.55556,
+      purchaseQty: 24,
+    });
+    assert.equal(valid.valid, true);
+    assert.deepEqual(valid.payload, {
+      purchase_price: 14.5556,
+      purchase_qty: 24,
+    });
+
+    assert.equal(
+      normalizeResaleProductFields({ purchasePrice: 0, purchaseQty: 24 }).error,
+      'invalid_purchase_price'
+    );
+    assert.equal(
+      normalizeResaleProductFields({ purchasePrice: 1e9, purchaseQty: 24 }).error,
+      'invalid_purchase_price'
+    );
+    assert.equal(
+      normalizeResaleProductFields({ purchasePrice: 12, purchaseQty: 0 }).error,
+      'invalid_purchase_qty'
+    );
+    assert.equal(
+      normalizeResaleProductFields({ purchasePrice: 12, purchaseQty: -2 }).error,
+      'invalid_purchase_qty'
+    );
   });
 });
