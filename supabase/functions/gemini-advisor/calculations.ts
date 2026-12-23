@@ -123,6 +123,7 @@ export type FixedExpenseCategory =
   | 'internet'
   | 'payroll'
   | 'equipment_maintenance'
+  | 'cleaning_supplies'
   | 'marketing'
   | 'taxes_licenses'
   | 'other';
@@ -165,6 +166,7 @@ const FIXED_EXPENSE_CATEGORY_ORDER: FixedExpenseCategory[] = [
   'internet',
   'payroll',
   'equipment_maintenance',
+  'cleaning_supplies',
   'marketing',
   'taxes_licenses',
   'other',

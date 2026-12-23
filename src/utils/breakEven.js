@@ -7,6 +7,7 @@ export const FIXED_EXPENSE_CATEGORIES = [
   'internet',
   'payroll',
   'equipment_maintenance',
+  'cleaning_supplies',
   'marketing',
   'taxes_licenses',
   'other',

@@ -40,7 +40,7 @@ const sampleDishes = [
 ];
 
 describe('breakEven: expense validation, DB mapping, and category summary', () => {
-  it('exposes the exact 9-value closed category enum matching Postgres CHECK', () => {
+  it('exposes the exact 10-value closed category enum matching Postgres CHECK', () => {
     assert.deepEqual(FIXED_EXPENSE_CATEGORIES, [
       'rent',
       'electricity',
@@ -48,6 +48,7 @@ describe('breakEven: expense validation, DB mapping, and category summary', () =
       'internet',
       'payroll',
       'equipment_maintenance',
+      'cleaning_supplies',
       'marketing',
       'taxes_licenses',
       'other',
