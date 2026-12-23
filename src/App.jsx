@@ -51,6 +51,8 @@ export default function App() {
   const themeLabel = t(theme === 'dark' ? 'theme.toLight' : 'theme.toDark');
   const [activeTab, setActiveTab] = useState('dashboard');
   const [advisorSubTab, setAdvisorSubTab] = useState('advisor');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [hasOpenedMobileMenu, setHasOpenedMobileMenu] = useState(false);
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [ingredients, setIngredients] = useState([]);
@@ -411,17 +413,31 @@ export default function App() {
     { id: 'expenses', label: t('advisor.subtabExpenses') },
   ];
 
+  const activeTabItem = tabs.find((tab) => tab.id === activeTab) ?? tabs[0];
+  const inactiveTabs = tabs.filter((tab) => tab.id !== activeTabItem.id);
+
+  const handleToggleMobileMenu = () => {
+    setHasOpenedMobileMenu(true);
+    setMobileMenuOpen((prev) => !prev);
+  };
+
+  const handleSelectTab = (tabId) => {
+    setActiveTab(tabId);
+    setMobileMenuOpen(false);
+  };
+
   return (
     <div className="app-container">
       <header className="app-header">
         <div className="header-content">
           <h1 className="brand-title">cos-calc</h1>
           <div className="header-actions">
-            <nav className="nav-tabs">
+            <nav className="nav-tabs nav-tabs-desktop" aria-label={t('nav.menu')}>
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
+                  type="button"
+                  onClick={() => handleSelectTab(tab.id)}
                   className={`nav-btn ${activeTab === tab.id ? 'active' : ''}`}
                 >
                   {tab.label}
@@ -429,6 +445,17 @@ export default function App() {
               ))}
             </nav>
             <div className="header-utilities">
+              <button
+                type="button"
+                className="btn btn-secondary btn-util mobile-menu-toggle"
+                onClick={handleToggleMobileMenu}
+                aria-expanded={mobileMenuOpen}
+                aria-controls="main-nav-menu"
+                aria-label={t(mobileMenuOpen ? 'nav.menuClose' : 'nav.menuOpen')}
+              >
+                <span aria-hidden="true">{mobileMenuOpen ? '✕' : '☰'}</span>
+                <span>{t('nav.menu')}</span>
+              </button>
               <button
                 type="button"
                 onClick={toggleCurrency}
@@ -465,6 +492,38 @@ export default function App() {
                 Sign out
               </button>
             </div>
+            <nav
+              id="main-nav-menu"
+              className={`mobile-nav-accordion ${hasOpenedMobileMenu ? 'has-opened' : ''} ${
+                mobileMenuOpen ? 'is-open' : ''
+              }`}
+              aria-label={t('nav.menu')}
+            >
+              <button
+                type="button"
+                onClick={handleToggleMobileMenu}
+                className="nav-btn active mobile-nav-active-btn"
+                aria-expanded={mobileMenuOpen}
+              >
+                {activeTabItem.label}
+              </button>
+              <div className="nav-menu-drawer">
+                <div className="nav-menu-inner">
+                  <div className="mobile-nav-list">
+                    {inactiveTabs.map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => handleSelectTab(tab.id)}
+                        className="nav-btn"
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </nav>
           </div>
         </div>
       </header>

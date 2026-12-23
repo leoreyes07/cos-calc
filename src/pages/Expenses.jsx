@@ -357,8 +357,8 @@ export default function Expenses({
                   <h3 className="sales-step-title">{t('expenses.perDishTitle')}</h3>
                   <p className="sales-meta-text">{t('expenses.perDishHint')}</p>
                 </div>
-                <div className="table-wrapper">
-                  <table className="table">
+                <div className="table-wrapper table-cards-wrapper">
+                  <table className="table table-responsive-cards">
                     <thead>
                       <tr>
                         <th>{t('expenses.colDish')}</th>
@@ -371,8 +371,8 @@ export default function Expenses({
                     <tbody>
                       {analysis.perDish.map((row) => (
                         <tr key={row.dishId}>
-                          <td className="font-medium">{row.dishName}</td>
-                          <td className="text-right">
+                          <td className="font-medium cell-primary">{row.dishName}</td>
+                          <td className="text-right" data-label={t('expenses.colUnitProfit')}>
                             {row.profitBase !== null ? (
                               <span
                                 className={
@@ -385,13 +385,13 @@ export default function Expenses({
                               <span className="sale-unset">{t('summary.salePriceUnset')}</span>
                             )}
                           </td>
-                          <td className="text-right">
+                          <td className="text-right" data-label={t('summary.margin')}>
                             {row.marginPct !== null ? formatPercentage(row.marginPct) : '-'}
                           </td>
-                          <td className="text-right font-medium">
+                          <td className="text-right font-medium" data-label={t('expenses.colUnitsMonth')}>
                             {row.breakEvenUnits !== null ? row.breakEvenUnits : '-'}
                           </td>
-                          <td className="text-right">
+                          <td className="text-right" data-label={t('expenses.colUnitsDay')}>
                             {row.breakEvenDailyUnits !== null ? row.breakEvenDailyUnits : '-'}
                           </td>
                         </tr>
@@ -426,8 +426,8 @@ export default function Expenses({
         {expenses.length === 0 ? (
           <div className="card empty-state">{t('expenses.empty')}</div>
         ) : (
-          <div className="table-wrapper">
-            <table className="table">
+          <div className="table-wrapper table-cards-wrapper">
+            <table className="table table-responsive-cards">
               <thead>
                 <tr>
                   <th>{t('expenses.colName')}</th>
@@ -447,9 +447,11 @@ export default function Expenses({
                       key={expense.id}
                       className={expense.isActive ? '' : 'expense-row-paused'}
                     >
-                      <td className="font-medium">{expense.name}</td>
-                      <td>{t(`expenses.cat.${expense.category}`)}</td>
-                      <td>
+                      <td className="font-medium cell-primary">{expense.name}</td>
+                      <td data-label={t('expenses.colCategory')}>
+                        {t(`expenses.cat.${expense.category}`)}
+                      </td>
+                      <td data-label={t('expenses.colStatus')}>
                         <span
                           className={
                             expense.isActive ? 'ai-badge' : 'business-profile-badge'
@@ -460,10 +462,10 @@ export default function Expenses({
                             : t('expenses.statusPaused')}
                         </span>
                       </td>
-                      <td className="text-right font-medium">
+                      <td className="text-right font-medium" data-label={t('expenses.colMonthlyAmount')}>
                         {formatCurrency(expense.monthlyAmount, currency, exchangeRate)}
                       </td>
-                      <td className="text-right">
+                      <td className="text-right cell-actions">
                         <div className="row-actions table-actions">
                           {isConfirming ? (
                             <>

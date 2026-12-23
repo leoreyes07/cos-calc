@@ -13,8 +13,8 @@ export default function IngredientList({ ingredients, onEdit, onDelete, currency
   }
 
   return (
-    <div className="table-wrapper">
-      <table className="table">
+    <div className="table-wrapper table-cards-wrapper">
+      <table className="table table-responsive-cards">
         <thead>
           <tr>
             <th>{t('ingredients.colIngredient')}</th>
@@ -33,20 +33,22 @@ export default function IngredientList({ ingredients, onEdit, onDelete, currency
 
             return (
               <tr key={ing.id}>
-                <td className="font-medium">{ing.name}</td>
-                <td>
+                <td className="font-medium cell-primary">{ing.name}</td>
+                <td data-label={t('ingredients.colType')}>
                   <span className={packaging ? 'ai-badge' : 'business-profile-badge'}>
                     {packaging ? t('supply.typePackaging') : t('supply.typeIngredient')}
                   </span>
                 </td>
-                <td>
+                <td data-label={t('ingredients.colPackage')}>
                   {ing.purchaseQty} {ing.purchaseUnit}
                 </td>
-                <td>{formatCurrency(ing.purchasePrice, currency, exchangeRate)}</td>
-                <td className="font-medium">
+                <td data-label={t('ingredients.colPrice')}>
+                  {formatCurrency(ing.purchasePrice, currency, exchangeRate)}
+                </td>
+                <td className="font-medium" data-label={t('ingredients.colUnitCost')}>
                   {formatCurrency(unitCost, currency, exchangeRate, 4)} / {baseUnit}
                 </td>
-                <td className="text-right">
+                <td className="text-right cell-actions">
                   <div className="row-actions table-actions">
                     <button type="button" onClick={() => onEdit(ing)} className="btn-link">
                       {t('common.edit')}
