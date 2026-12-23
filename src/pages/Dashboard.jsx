@@ -19,6 +19,7 @@ export default function Dashboard({
   onUpdateSalePrice,
   currency,
   exchangeRate,
+  operatingDays = 30,
 }) {
   const { t } = useTranslation();
   const [showProfileEditor, setShowProfileEditor] = useState(false);
@@ -37,8 +38,9 @@ export default function Dashboard({
         dishes,
         ingredients,
         salesSummary,
+        operatingDays,
       }),
-    [fixedExpenses, dishes, ingredients, salesSummary]
+    [fixedExpenses, dishes, ingredients, salesSummary, operatingDays]
   );
 
   const menuAdvisor = useAiAdvisor({

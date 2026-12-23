@@ -311,7 +311,9 @@ export async function deleteDishFromDb(id) {
 export async function fetchBusinessProfile() {
     const { data, error } = await supabase
         .from('business_profiles')
-        .select('business_type, city, country, operation_model, target_segment, local_notes')
+        .select(
+            'business_type, city, country, operation_model, target_segment, local_notes, exchange_rate, operating_days_per_month'
+        )
         .maybeSingle();
 
     if (error) throw error;
@@ -333,7 +335,9 @@ export async function upsertBusinessProfile(userId, profile) {
             },
             { onConflict: 'user_id' }
         )
-        .select('business_type, city, country, operation_model, target_segment, local_notes')
+        .select(
+            'business_type, city, country, operation_model, target_segment, local_notes, exchange_rate, operating_days_per_month'
+        )
         .single();
 
     if (error) throw error;

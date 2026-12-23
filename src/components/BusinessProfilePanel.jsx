@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
+  DEFAULT_OPERATING_DAYS,
   OPERATION_MODELS,
   TARGET_SEGMENTS,
   normalizeBusinessProfileInput,
 } from '../utils/businessProfile';
+import { DEFAULT_EXCHANGE_RATE } from '../utils/calculations';
 import { useTranslation } from '../i18n/LanguageContext';
 
 export default function BusinessProfilePanel({
@@ -19,6 +21,12 @@ export default function BusinessProfilePanel({
   const [operationModel, setOperationModel] = useState(profile?.operationModel || '');
   const [targetSegment, setTargetSegment] = useState(profile?.targetSegment || '');
   const [localNotes, setLocalNotes] = useState(profile?.localNotes || '');
+  const [exchangeRate, setExchangeRate] = useState(
+    String(profile?.exchangeRate ?? DEFAULT_EXCHANGE_RATE)
+  );
+  const [operatingDaysPerMonth, setOperatingDaysPerMonth] = useState(
+    String(profile?.operatingDaysPerMonth ?? DEFAULT_OPERATING_DAYS)
+  );
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -29,6 +37,8 @@ export default function BusinessProfilePanel({
     setOperationModel(profile?.operationModel || '');
     setTargetSegment(profile?.targetSegment || '');
     setLocalNotes(profile?.localNotes || '');
+    setExchangeRate(String(profile?.exchangeRate ?? DEFAULT_EXCHANGE_RATE));
+    setOperatingDaysPerMonth(String(profile?.operatingDaysPerMonth ?? DEFAULT_OPERATING_DAYS));
   }, [profile]);
 
   const handleSubmit = async (e) => {
@@ -42,11 +52,17 @@ export default function BusinessProfilePanel({
       operationModel,
       targetSegment,
       localNotes,
+      exchangeRate,
+      operatingDaysPerMonth,
     };
 
-    const { valid } = normalizeBusinessProfileInput(candidate);
+    const { valid, errors } = normalizeBusinessProfileInput(candidate);
     if (!valid) {
-      setFormError(t('businessProfile.validationError'));
+      if (errors.exchangeRate || errors.operatingDaysPerMonth) {
+        setFormError(t('businessProfile.paramsValidationError'));
+      } else {
+        setFormError(t('businessProfile.validationError'));
+      }
       return;
     }
 
@@ -154,6 +170,38 @@ export default function BusinessProfilePanel({
               </option>
             ))}
           </select>
+        </label>
+      </div>
+
+      <div className="business-profile-grid-2">
+        <label className="business-profile-field">
+          <span className="business-profile-label">{t('businessProfile.exchangeRate')}</span>
+          <input
+            type="number"
+            step="0.0001"
+            min="0.0001"
+            max="1000000"
+            className="input"
+            value={exchangeRate}
+            onChange={(e) => setExchangeRate(e.target.value)}
+            placeholder={t('businessProfile.exchangeRatePlaceholder')}
+            required
+          />
+        </label>
+
+        <label className="business-profile-field">
+          <span className="business-profile-label">{t('businessProfile.operatingDays')}</span>
+          <input
+            type="number"
+            step="1"
+            min="1"
+            max="31"
+            className="input"
+            value={operatingDaysPerMonth}
+            onChange={(e) => setOperatingDaysPerMonth(e.target.value)}
+            placeholder={t('businessProfile.operatingDaysPlaceholder')}
+            required
+          />
         </label>
       </div>
 

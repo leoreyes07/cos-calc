@@ -25,6 +25,7 @@ export default function Expenses({
   onDelete,
   currency,
   exchangeRate,
+  operatingDays = 30,
 }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(null);
@@ -57,8 +58,9 @@ export default function Expenses({
         dishes,
         ingredients,
         salesSummary,
+        operatingDays,
       }),
-    [expenses, dishes, ingredients, salesSummary]
+    [expenses, dishes, ingredients, salesSummary, operatingDays]
   );
 
   const resetForm = () => {
@@ -294,6 +296,7 @@ export default function Expenses({
                       currency,
                       exchangeRate
                     ),
+                    days: analysis.operatingDays,
                   })}
                 </p>
               </div>

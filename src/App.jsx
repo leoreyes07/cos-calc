@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useTheme } from './hooks/useTheme';
-import { CURRENCIES, DEFAULT_EXCHANGE_RATE } from './utils/calculations';
+import { CURRENCIES } from './utils/calculations';
+import {
+  getSafeBusinessExchangeRate,
+  getSafeOperatingDays,
+} from './utils/businessProfile';
 import { supabase } from './lib/supabase';
 import {
   combineMonthlySnapshots,
@@ -66,7 +70,8 @@ export default function App() {
   const [error, setError] = useState('');
   const [currency, setCurrency] = useLocalStorage('cos_calc_currency', 'USD');
 
-  const exchangeRate = DEFAULT_EXCHANGE_RATE;
+  const exchangeRate = getSafeBusinessExchangeRate(businessProfile?.exchangeRate);
+  const operatingDays = getSafeOperatingDays(businessProfile?.operatingDaysPerMonth);
   const activeCurrency = CURRENCIES[currency] ? currency : 'USD';
   const nextCurrency = activeCurrency === 'USD' ? CURRENCIES.NIO : CURRENCIES.USD;
 
@@ -551,6 +556,7 @@ export default function App() {
                 onUpdateSalePrice={updateDishSalePrice}
                 currency={activeCurrency}
                 exchangeRate={exchangeRate}
+                operatingDays={operatingDays}
               />
             )}
             {activeTab === 'ingredients' && (
@@ -628,6 +634,7 @@ export default function App() {
                     onDelete={deleteFixedExpense}
                     currency={activeCurrency}
                     exchangeRate={exchangeRate}
+                    operatingDays={operatingDays}
                   />
                 )}
               </div>
