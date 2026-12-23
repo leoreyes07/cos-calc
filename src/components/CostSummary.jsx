@@ -150,7 +150,7 @@ function DishSummaryCard({
     <div className="dish-slot">
       <div className="card dish-card">
         <div>
-          <div className="row-between">
+          <div className="row-between dish-card-header">
             <div className="dish-card-title-group">
               <h3>{dish.name}</h3>
               <span className={resale ? 'ai-badge' : 'business-profile-badge'}>
