@@ -50,6 +50,7 @@ export default function App() {
   const { theme, toggleTheme } = useTheme();
   const themeLabel = t(theme === 'dark' ? 'theme.toLight' : 'theme.toDark');
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [advisorSubTab, setAdvisorSubTab] = useState('advisor');
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [ingredients, setIngredients] = useState([]);
@@ -401,9 +402,13 @@ export default function App() {
     { id: 'dashboard', label: t('nav.dashboard') },
     { id: 'ingredients', label: t('nav.ingredients') },
     { id: 'dishes', label: t('nav.dishes') },
-    { id: 'sales', label: t('nav.sales') },
-    { id: 'expenses', label: t('nav.expenses') },
-    { id: 'chat', label: t('nav.chat') },
+    { id: 'advisor', label: t('nav.advisor') },
+  ];
+
+  const advisorSubTabs = [
+    { id: 'advisor', label: t('advisor.subtabAdvisor') },
+    { id: 'sales', label: t('advisor.subtabSales') },
+    { id: 'expenses', label: t('advisor.subtabExpenses') },
   ];
 
   return (
@@ -511,41 +516,62 @@ export default function App() {
                 exchangeRate={exchangeRate}
               />
             )}
-            {activeTab === 'sales' && (
-              <Sales
-                dishes={dishes}
-                salesSummary={salesSummary}
-                monthlySnapshots={monthlySnapshots}
-                onSaveSnapshots={saveSalesImport}
-                onDeleteMonth={removeMonthlySalesSnapshot}
-                onDeleteAll={removeSalesSummary}
-              />
-            )}
-            {activeTab === 'expenses' && (
-              <Expenses
-                expenses={fixedExpenses}
-                dishes={dishes}
-                ingredients={ingredients}
-                salesSummary={salesSummary}
-                onAdd={addFixedExpense}
-                onUpdate={updateFixedExpense}
-                onToggleActive={toggleFixedExpenseActive}
-                onDelete={deleteFixedExpense}
-                currency={activeCurrency}
-                exchangeRate={exchangeRate}
-              />
-            )}
-            {activeTab === 'chat' && (
-              <AiChat
-                dishes={dishes}
-                businessProfile={businessProfile}
-                salesSummary={salesSummary}
-                monthlySnapshots={monthlySnapshots}
-                chatSessions={chatSessions}
-                onSessionUpdated={handleChatSessionUpdated}
-                onDeleteSession={removeChatSession}
-                currency={activeCurrency}
-              />
+            {activeTab === 'advisor' && (
+              <div className="advisor-hub">
+                <div className="advisor-subnav" role="tablist" aria-label={t('nav.advisor')}>
+                  {advisorSubTabs.map((subTab) => (
+                    <button
+                      key={subTab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={advisorSubTab === subTab.id}
+                      onClick={() => setAdvisorSubTab(subTab.id)}
+                      className={`btn btn-sm ${
+                        advisorSubTab === subTab.id ? 'btn-primary' : 'btn-secondary'
+                      }`}
+                    >
+                      {subTab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {advisorSubTab === 'advisor' && (
+                  <AiChat
+                    dishes={dishes}
+                    businessProfile={businessProfile}
+                    salesSummary={salesSummary}
+                    monthlySnapshots={monthlySnapshots}
+                    chatSessions={chatSessions}
+                    onSessionUpdated={handleChatSessionUpdated}
+                    onDeleteSession={removeChatSession}
+                    currency={activeCurrency}
+                  />
+                )}
+                {advisorSubTab === 'sales' && (
+                  <Sales
+                    dishes={dishes}
+                    salesSummary={salesSummary}
+                    monthlySnapshots={monthlySnapshots}
+                    onSaveSnapshots={saveSalesImport}
+                    onDeleteMonth={removeMonthlySalesSnapshot}
+                    onDeleteAll={removeSalesSummary}
+                  />
+                )}
+                {advisorSubTab === 'expenses' && (
+                  <Expenses
+                    expenses={fixedExpenses}
+                    dishes={dishes}
+                    ingredients={ingredients}
+                    salesSummary={salesSummary}
+                    onAdd={addFixedExpense}
+                    onUpdate={updateFixedExpense}
+                    onToggleActive={toggleFixedExpenseActive}
+                    onDelete={deleteFixedExpense}
+                    currency={activeCurrency}
+                    exchangeRate={exchangeRate}
+                  />
+                )}
+              </div>
             )}
           </>
         )}

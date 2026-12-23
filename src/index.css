@@ -968,6 +968,20 @@ body {
   color: var(--text-main);
 }
 
+/* AI Advisor Hub */
+.advisor-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.advisor-subnav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* AI Chat workspace */
 .chat-layout {
   display: grid;
@@ -1380,6 +1394,7 @@ body {
     width: 100%;
   }
 
+  .advisor-subnav,
   .chat-sidebar-header,
   .chat-context-badges,
   .chat-composer-footer {
