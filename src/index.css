@@ -103,7 +103,7 @@ body {
   gap: 12px;
 }
 
-.mobile-menu-toggle,
+.btn.mobile-menu-toggle,
 .mobile-nav-accordion {
   display: none;
 }
@@ -1433,7 +1433,7 @@ body {
     text-align: center;
   }
 
-  .mobile-menu-toggle {
+  .btn.mobile-menu-toggle {
     display: inline-flex;
   }
 

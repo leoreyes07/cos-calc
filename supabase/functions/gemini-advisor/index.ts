@@ -7,7 +7,8 @@ import {
   buildFixedExpensesBreakEvenContext,
   buildMenuFinancialSummary,
   buildSalesSummaryContext,
-  DEFAULT_EXCHANGE_RATE,
+  getSafeExchangeRate,
+  getSafeOperatingDays,
   normalizeSupplyType,
   sanitizeText,
   type BusinessProfileSummary,
@@ -285,7 +286,9 @@ Deno.serve(async (req: Request) => {
           .order('created_at', { ascending: false }),
         supabase
           .from('business_profiles')
-          .select('business_type, city, country, operation_model, target_segment, local_notes')
+          .select(
+            'business_type, city, country, operation_model, target_segment, local_notes, exchange_rate, operating_days_per_month'
+          )
           .maybeSingle(),
         supabase
           .from('sales_summaries')
@@ -312,7 +315,9 @@ Deno.serve(async (req: Request) => {
 
       const ingredients = mapIngredientRows(ingredientsResult.data);
       const dishes = mapDishRows(dishesResult.data);
-      const financials = buildMenuFinancialSummary(dishes, ingredients, currency, DEFAULT_EXCHANGE_RATE);
+      const exchangeRate = getSafeExchangeRate(profileResult.data?.exchange_rate);
+      const operatingDays = getSafeOperatingDays(profileResult.data?.operating_days_per_month);
+      const financials = buildMenuFinancialSummary(dishes, ingredients, currency, exchangeRate);
       const businessProfile = buildBusinessProfileSummary(profileResult.data);
       const salesSummary = buildSalesSummaryContext(salesResult.data);
       const fixedExpenses = buildFixedExpensesBreakEvenContext({
@@ -321,7 +326,8 @@ Deno.serve(async (req: Request) => {
         ingredients,
         rawSalesProductMix: salesResult.data?.product_mix,
         currency,
-        exchangeRate: DEFAULT_EXCHANGE_RATE,
+        exchangeRate,
+        operatingDays,
       });
 
       const history: ChatTurn[] = (historyResult.data ?? [])
@@ -443,7 +449,9 @@ Deno.serve(async (req: Request) => {
 
     const profileQuery = supabase
       .from('business_profiles')
-      .select('business_type, city, country, operation_model, target_segment, local_notes')
+      .select(
+        'business_type, city, country, operation_model, target_segment, local_notes, exchange_rate, operating_days_per_month'
+      )
       .maybeSingle();
 
     const salesQuery =
@@ -498,6 +506,8 @@ Deno.serve(async (req: Request) => {
     }
 
     const ingredients = mapIngredientRows(ingredientsResult.data);
+    const exchangeRate = getSafeExchangeRate(profileResult.data?.exchange_rate);
+    const operatingDays = getSafeOperatingDays(profileResult.data?.operating_days_per_month);
 
     let financials;
     let fixedExpenses: FixedExpensesBreakEvenContext | null = null;
@@ -526,7 +536,7 @@ Deno.serve(async (req: Request) => {
         })),
       };
 
-      financials = buildDishFinancialSummary(dish, ingredients, currency, DEFAULT_EXCHANGE_RATE);
+      financials = buildDishFinancialSummary(dish, ingredients, currency, exchangeRate);
     } else {
       const dishes = mapDishRows(dishesResult.data);
 
@@ -543,7 +553,7 @@ Deno.serve(async (req: Request) => {
         );
       }
 
-      financials = buildMenuFinancialSummary(dishes, ingredients, currency, DEFAULT_EXCHANGE_RATE);
+      financials = buildMenuFinancialSummary(dishes, ingredients, currency, exchangeRate);
       if (action === 'market_strategy') {
         fixedExpenses = buildFixedExpensesBreakEvenContext({
           expenseRows: fixedExpensesResult.data,
@@ -551,7 +561,8 @@ Deno.serve(async (req: Request) => {
           ingredients,
           rawSalesProductMix: salesResult.data?.product_mix,
           currency,
-          exchangeRate: DEFAULT_EXCHANGE_RATE,
+          exchangeRate,
+          operatingDays,
         });
       }
     }

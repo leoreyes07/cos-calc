@@ -12,6 +12,10 @@ export const CURRENCIES: Record<'USD' | 'NIO', { code: 'USD' | 'NIO'; symbol: st
 };
 
 export const DEFAULT_EXCHANGE_RATE = 36.62;
+export const MAX_EXCHANGE_RATE = 1000000;
+export const DEFAULT_OPERATING_DAYS = 30;
+export const MIN_OPERATING_DAYS = 1;
+export const MAX_OPERATING_DAYS = 31;
 
 export type CurrencyCode = 'USD' | 'NIO';
 export type ProductType = 'recipe' | 'resale';
@@ -169,8 +173,6 @@ const FIXED_EXPENSE_CATEGORY_ORDER: FixedExpenseCategory[] = [
 const ALLOWED_FIXED_EXPENSE_CATEGORIES = new Set<FixedExpenseCategory>(
   FIXED_EXPENSE_CATEGORY_ORDER
 );
-
-const DEFAULT_OPERATING_DAYS = 30;
 
 const VALID_WEEKDAY_CODES = new Set(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -349,7 +351,18 @@ export function buildSalesSummaryContext(
 
 export function getSafeExchangeRate(exchangeRate: unknown): number {
   const rate = Number(exchangeRate);
-  return Number.isFinite(rate) && rate > 0 ? rate : DEFAULT_EXCHANGE_RATE;
+  if (!Number.isFinite(rate)) return DEFAULT_EXCHANGE_RATE;
+  const rounded = roundTo(rate, 4);
+  if (rounded <= 0 || rounded > MAX_EXCHANGE_RATE) return DEFAULT_EXCHANGE_RATE;
+  return rounded;
+}
+
+export function getSafeOperatingDays(value: unknown): number {
+  const num = Number(value);
+  if (!Number.isInteger(num) || num < MIN_OPERATING_DAYS || num > MAX_OPERATING_DAYS) {
+    return DEFAULT_OPERATING_DAYS;
+  }
+  return num;
 }
 
 export function convertFromBase(
@@ -562,6 +575,7 @@ export function buildFixedExpensesBreakEvenContext({
   rawSalesProductMix = null,
   currency = 'USD',
   exchangeRate = DEFAULT_EXCHANGE_RATE,
+  operatingDays = DEFAULT_OPERATING_DAYS,
 }: {
   expenseRows: FixedExpenseRow[] | null | undefined;
   dishes: DishRecord[];
@@ -569,11 +583,13 @@ export function buildFixedExpensesBreakEvenContext({
   rawSalesProductMix?: unknown;
   currency?: CurrencyCode;
   exchangeRate?: number;
+  operatingDays?: number;
 }): FixedExpensesBreakEvenContext | null {
   if (!Array.isArray(expenseRows) || expenseRows.length === 0) return null;
 
   const activeCurrency: CurrencyCode = Object.hasOwn(CURRENCIES, currency) ? currency : 'USD';
   const safeRate = getSafeExchangeRate(exchangeRate);
+  const safeDays = getSafeOperatingDays(operatingDays);
 
   let activeCount = 0;
   let pausedCount = 0;
@@ -648,7 +664,7 @@ export function buildFixedExpensesBreakEvenContext({
       breakEven: {
         status: 'no_profitable_dishes',
         mode: null,
-        operatingDays: DEFAULT_OPERATING_DAYS,
+        operatingDays: safeDays,
         monthlyRevenueTarget: null,
         dailyRevenueTarget: null,
         monthlyUnitsTarget: null,
@@ -704,10 +720,10 @@ export function buildFixedExpensesBreakEvenContext({
   const monthlyUnitsTarget =
     weightedProfitBase > 0 ? Math.ceil(totalFixedBase / weightedProfitBase) : null;
   const dailyUnitsTarget =
-    monthlyUnitsTarget !== null ? roundTo(monthlyUnitsTarget / DEFAULT_OPERATING_DAYS, 1) : null;
+    monthlyUnitsTarget !== null ? roundTo(monthlyUnitsTarget / safeDays, 1) : null;
   const monthlyRevenueBase = cmRatio > 0 ? roundTo(totalFixedBase / cmRatio, 2) : null;
   const dailyRevenueBase =
-    monthlyRevenueBase !== null ? roundTo(monthlyRevenueBase / DEFAULT_OPERATING_DAYS, 2) : null;
+    monthlyRevenueBase !== null ? roundTo(monthlyRevenueBase / safeDays, 2) : null;
 
   return {
     currency: activeCurrency,
@@ -718,7 +734,7 @@ export function buildFixedExpensesBreakEvenContext({
     breakEven: {
       status: 'ready',
       mode,
-      operatingDays: DEFAULT_OPERATING_DAYS,
+      operatingDays: safeDays,
       monthlyRevenueTarget:
         monthlyRevenueBase !== null
           ? roundTo(convertFromBase(monthlyRevenueBase, activeCurrency, safeRate), 2)
