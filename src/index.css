@@ -87,9 +87,9 @@ body {
   min-height: 100vh;
 }
 
-.auth-shell {
-  max-width: 440px;
-  margin-top: 40px;
+.main-content.auth-shell {
+  max-width: 420px;
+  margin-top: 48px;
 }
 
 .auth-header-row {
