@@ -9,6 +9,9 @@ import {
   validateAuthForm,
 } from '../utils/authValidation';
 
+const ALLOW_PUBLIC_SIGNUP =
+  String(import.meta.env.VITE_ALLOW_PUBLIC_SIGNUP ?? '').toLowerCase() === 'true';
+
 function EyeIcon({ visible }) {
   if (visible) {
     return (
@@ -81,6 +84,7 @@ export default function AuthForm({ initialMode = 'signin', onRecoveryComplete })
 
   const switchMode = (nextMode) => {
     if (loading) return;
+    if (nextMode === 'signup' && !ALLOW_PUBLIC_SIGNUP) return;
     setMode(nextMode);
     setPassword('');
     setConfirmPassword('');
@@ -138,6 +142,10 @@ export default function AuthForm({ initialMode = 'signin', onRecoveryComplete })
           setError(t(mapAuthErrorToKey(signInError), { min: MIN_PASSWORD_LENGTH }));
         }
       } else if (mode === 'signup') {
+        if (!ALLOW_PUBLIC_SIGNUP) {
+          setError(t('auth.errorGeneric'));
+          return;
+        }
         const { data, error: signUpError } = await supabase.auth.signUp({
           email: validation.email,
           password,
@@ -343,14 +351,16 @@ export default function AuthForm({ initialMode = 'signin', onRecoveryComplete })
               >
                 {t('auth.forgotLink')}
               </button>
-              <button
-                type="button"
-                className="btn-link"
-                onClick={() => switchMode('signup')}
-                disabled={loading}
-              >
-                {t('auth.toSignupLink')}
-              </button>
+              {ALLOW_PUBLIC_SIGNUP && (
+                <button
+                  type="button"
+                  className="btn-link"
+                  onClick={() => switchMode('signup')}
+                  disabled={loading}
+                >
+                  {t('auth.toSignupLink')}
+                </button>
+              )}
             </>
           )}
 
