@@ -87,6 +87,33 @@ body {
   min-height: 100vh;
 }
 
+.auth-shell {
+  max-width: 440px;
+  margin-top: 40px;
+}
+
+.auth-header-row {
+  gap: 12px;
+}
+
+.auth-notice {
+  font-size: 0.875rem;
+  color: var(--profit-positive);
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.auth-footer-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 4px;
+}
+
 .app-header {
   background-color: var(--bg-card);
   border-bottom: 1px solid var(--border-color);
@@ -1461,6 +1488,17 @@ body {
     font-size: 0.8125rem;
     white-space: nowrap;
     flex-shrink: 0;
+  }
+
+  .auth-header-row .brand-title {
+    width: auto;
+    text-align: left;
+  }
+
+  .auth-header-row .header-utilities {
+    order: 0;
+    width: auto;
+    justify-content: flex-end;
   }
 
   .mobile-nav-accordion {

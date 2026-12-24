@@ -59,6 +59,7 @@ export default function App() {
   const [hasOpenedMobileMenu, setHasOpenedMobileMenu] = useState(false);
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [recoveryMode, setRecoveryMode] = useState(false);
   const [ingredients, setIngredients] = useState([]);
   const [dishes, setDishes] = useState([]);
   const [businessProfile, setBusinessProfile] = useState(null);
@@ -83,7 +84,12 @@ export default function App() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryMode(true);
+      } else if (event === 'SIGNED_OUT') {
+        setRecoveryMode(false);
+      }
       setSession(nextSession);
     });
 
@@ -91,7 +97,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!session?.user?.id) {
+    if (!session?.user?.id || recoveryMode) {
       setIngredients([]);
       setDishes([]);
       setBusinessProfile(null);
@@ -145,7 +151,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [session?.user?.id]);
+  }, [session?.user?.id, recoveryMode]);
 
   const toggleCurrency = () =>
     setCurrency((prev) => (prev === 'USD' ? 'NIO' : 'USD'));
@@ -396,13 +402,18 @@ export default function App() {
   if (authLoading) {
     return (
       <div className="main-content">
-        <div className="card empty-state">Loading...</div>
+        <div className="card empty-state">{t('common.loading')}</div>
       </div>
     );
   }
 
-  if (!session) {
-    return <AuthForm />;
+  if (recoveryMode || !session) {
+    return (
+      <AuthForm
+        initialMode={recoveryMode ? 'recovery' : 'signin'}
+        onRecoveryComplete={() => setRecoveryMode(false)}
+      />
+    );
   }
 
   const tabs = [
@@ -494,7 +505,7 @@ export default function App() {
                 className="btn btn-secondary btn-util"
                 title={session.user.email}
               >
-                Sign out
+                {t('auth.signOut')}
               </button>
             </div>
             <nav
@@ -541,7 +552,7 @@ export default function App() {
         )}
 
         {dataLoading ? (
-          <div className="card empty-state">Loading data...</div>
+          <div className="card empty-state">{t('common.loadingData')}</div>
         ) : (
           <>
             {activeTab === 'dashboard' && (
