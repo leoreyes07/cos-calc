@@ -9,6 +9,46 @@ import {
   validateAuthForm,
 } from '../utils/authValidation';
 
+function EyeIcon({ visible }) {
+  if (visible) {
+    return (
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 10.5c2.2 3.2 5.3 4.8 9 4.8s6.8-1.6 9-4.8" />
+      <line x1="6.5" y1="14.2" x2="4.8" y2="17" />
+      <line x1="12" y1="15.3" x2="12" y2="18.6" />
+      <line x1="17.5" y1="14.2" x2="19.2" y2="17" />
+    </svg>
+  );
+}
+
 export default function AuthForm({ initialMode = 'signin', onRecoveryComplete }) {
   const { language, setLanguage, t } = useTranslation();
   const { theme, toggleTheme } = useTheme();
@@ -17,6 +57,8 @@ export default function AuthForm({ initialMode = 'signin', onRecoveryComplete })
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -26,6 +68,8 @@ export default function AuthForm({ initialMode = 'signin', onRecoveryComplete })
       setMode('recovery');
       setPassword('');
       setConfirmPassword('');
+      setShowPassword(false);
+      setShowConfirmPassword(false);
       setError('');
       setNotice('');
     }
@@ -40,6 +84,8 @@ export default function AuthForm({ initialMode = 'signin', onRecoveryComplete })
     setMode(nextMode);
     setPassword('');
     setConfirmPassword('');
+    setShowPassword(false);
+    setShowConfirmPassword(false);
     setError('');
     setNotice('');
   };
@@ -61,6 +107,8 @@ export default function AuthForm({ initialMode = 'signin', onRecoveryComplete })
     setMode('signin');
     setPassword('');
     setConfirmPassword('');
+    setShowPassword(false);
+    setShowConfirmPassword(false);
     setError('');
     setNotice('');
   };
@@ -209,39 +257,63 @@ export default function AuthForm({ initialMode = 'signin', onRecoveryComplete })
         )}
 
         {mode !== 'forgot' && (
-          <input
-            type="password"
-            autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-            placeholder={
-              mode === 'recovery'
-                ? t('auth.newPasswordPlaceholder')
-                : t('auth.passwordPlaceholder')
-            }
-            aria-label={
-              mode === 'recovery'
-                ? t('auth.newPasswordPlaceholder')
-                : t('auth.passwordPlaceholder')
-            }
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="input"
-            disabled={loading}
-            required
-          />
+          <div className="password-input-wrap">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+              placeholder={
+                mode === 'recovery'
+                  ? t('auth.newPasswordPlaceholder')
+                  : t('auth.passwordPlaceholder')
+              }
+              aria-label={
+                mode === 'recovery'
+                  ? t('auth.newPasswordPlaceholder')
+                  : t('auth.passwordPlaceholder')
+              }
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="input password-input"
+              disabled={loading}
+              required
+            />
+            <button
+              type="button"
+              className="password-toggle-btn"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')}
+              title={t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')}
+              disabled={loading}
+            >
+              <EyeIcon visible={showPassword} />
+            </button>
+          </div>
         )}
 
         {(mode === 'signup' || mode === 'recovery') && (
-          <input
-            type="password"
-            autoComplete="new-password"
-            placeholder={t('auth.confirmPasswordPlaceholder')}
-            aria-label={t('auth.confirmPasswordPlaceholder')}
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            className="input"
-            disabled={loading}
-            required
-          />
+          <div className="password-input-wrap">
+            <input
+              type={showConfirmPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              placeholder={t('auth.confirmPasswordPlaceholder')}
+              aria-label={t('auth.confirmPasswordPlaceholder')}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className="input password-input"
+              disabled={loading}
+              required
+            />
+            <button
+              type="button"
+              className="password-toggle-btn"
+              onClick={() => setShowConfirmPassword((prev) => !prev)}
+              aria-label={t(showConfirmPassword ? 'auth.hidePassword' : 'auth.showPassword')}
+              title={t(showConfirmPassword ? 'auth.hidePassword' : 'auth.showPassword')}
+              disabled={loading}
+            >
+              <EyeIcon visible={showConfirmPassword} />
+            </button>
+          </div>
         )}
 
         {error && (
